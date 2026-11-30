@@ -697,65 +697,56 @@ public class Alagoas extends JFrame {
       // =========================
 
       private void colocarImagemNoSlot(
-
               JLabel label,
-
               String caminhoImagem) {
-
-          if (caminhoImagem == null
-
-                  || caminhoImagem.isBlank()) {
-
-              return;
-
+          URL recurso = null;
+          if (caminhoImagem != null && !caminhoImagem.isBlank()) {
+              String caminhoResource =
+                      caminhoImagem.startsWith("/")
+                      ? caminhoImagem
+                      : "/" + caminhoImagem;
+              recurso = ImagensUtils.buscarRecurso(getClass(), caminhoResource);
           }
-
-          String caminhoResource =
-
-                  caminhoImagem.startsWith("/")
-
-                  ? caminhoImagem
-
-                  : "/" + caminhoImagem;
-
-          URL recurso = ImagensUtils.buscarRecurso(getClass(), caminhoResource);
-
+          // Se o caminho do banco falhar, procura a imagem pelo nome da carta.
+          Carta carta = cartaDoSlot(label);
+          if (recurso == null && carta != null) {
+              String arquivo = carta.getNome().trim()
+                      .replace(" de ", " ")
+                      .replace(' ', '_');
+              recurso = ImagensUtils.buscarRecurso(
+                      getClass(), "/imagens/normal/" + arquivo + ".png");
+          }
           if (recurso == null) {
-
               System.err.println(
-
-                      "Imagem não encontrada: "
-
-                      + caminhoResource
-
+                      "Imagem não encontrada: " + caminhoImagem
+                      + (carta != null ? " (carta: " + carta.getNome() + ")" : "")
               );
-
+              // A carta continua visível, mostrando o nome no lugar da imagem.
+              label.setIcon(null);
+              label.setText(carta != null ? carta.getNome() : "?");
+              label.setForeground(Color.WHITE);
+              label.setHorizontalAlignment(JLabel.CENTER);
               return;
-
           }
-
           ImageIcon iconOriginal = new ImageIcon(recurso);
-
           Image imagemRedimensionada =
-
                   ImagensUtils.escalarComTransparencia(
-
                           iconOriginal.getImage(),
-
                           label.getWidth(),
-
                           label.getHeight()
-
                   );
-
           label.setIcon(
-
                   new ImageIcon(imagemRedimensionada)
-
           );
-
           label.setText("");
+      }
 
+      private Carta cartaDoSlot(JLabel label) {
+          JLabel[] slots = {lblCarta1, lblCarta2, lblCarta3, lblCarta4};
+          for (int i = 0; i < slots.length; i++) {
+              if (slots[i] == label) return maoJogador[i];
+          }
+          return null;
       }
 
       // =========================

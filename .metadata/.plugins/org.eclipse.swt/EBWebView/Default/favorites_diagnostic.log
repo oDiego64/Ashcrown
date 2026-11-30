@@ -167,3 +167,13 @@
 2026-11-30 22:27:20.686: [INFO] BookmarksLoadDropped droppedNodes=0
 2026-11-30 22:27:20.686: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
 2026-11-30 22:27:40.166: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-11-30 22:44:56.930: [INFO] CurrentProfilePath: C:\Users\Usuário\Downloads\Programacao - Copia\.metadata\.plugins\org.eclipse.swt\EBWebView\Default
+2026-11-30 22:44:56.930: [INFO] Profiles total count: 1
+2026-11-30 22:44:56.930: [INFO] Profile: name=Perfil 1 path=C:\Users\Usuário\Downloads\Programacao - Copia\.metadata\.plugins\org.eclipse.swt\EBWebView\Default lastActive=2026-11-30T22:27:39.509Z
+2026-11-30 22:44:56.930: [INFO] LastUsedProfileDir: C:\Users\Usuário\Downloads\Programacao - Copia\.metadata\.plugins\org.eclipse.swt\EBWebView\Default
+2026-11-30 22:44:56.930: [INFO] MostRecentlyActiveProfile: name=Perfil 1 path=C:\Users\Usuário\Downloads\Programacao - Copia\.metadata\.plugins\org.eclipse.swt\EBWebView\Default lastActive=2026-11-30T22:27:39.509Z
+2026-11-30 22:44:56.930: [INFO] OnDoneLoading sync enabled: 0
+2026-11-30 22:44:56.930: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-11-30 22:44:56.930: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-11-30 22:44:56.930: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-11-30 22:47:12.639: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1

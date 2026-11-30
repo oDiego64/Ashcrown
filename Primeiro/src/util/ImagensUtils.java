@@ -70,6 +70,7 @@ public class ImagensUtils {
      * as outras extensoes de imagem (png/jpg/jpeg) com o mesmo nome.
      */
     public static java.net.URL buscarRecurso(Class<?> ref, String caminho) {
+        caminho = caminho.replace('\\', '/');
         java.net.URL r = ref.getResource(caminho);
         if (r != null) return r;
         int ponto = caminho.lastIndexOf('.');
@@ -79,6 +80,65 @@ public class ImagensUtils {
             r = ref.getResource(base + ext);
             if (r != null) return r;
         }
+        return buscarNomeParecido(ref, caminho);
+    }
+
+    /**
+     * Ultima tentativa: procura na mesma pasta um arquivo cujo nome
+     * so difira em acentos, maiusculas/minusculas, hifens,
+     * sublinhados, espacos ou extensao.
+     * Ex.: "Arqueiro_Mitico_Gelo_Hex.png" encontra
+     * "Arqueiro_Mítico_Gelo_Hex.jpeg".
+     */
+    private static java.net.URL buscarNomeParecido(Class<?> ref, String caminho) {
+        int barra = caminho.lastIndexOf('/');
+        if (barra < 0) return null;
+        String pasta = caminho.substring(0, barra + 1);
+        String procurado = simplificarNome(caminho.substring(barra + 1));
+
+        try {
+            java.io.File raiz = new java.io.File(
+                    ref.getProtectionDomain().getCodeSource().getLocation().toURI());
+            String relativa = pasta.startsWith("/") ? pasta.substring(1) : pasta;
+
+            if (raiz.isDirectory()) {
+                // Rodando pelo Eclipse (classes na pasta bin)
+                String[] nomes = new java.io.File(raiz, relativa).list();
+                if (nomes == null) return null;
+                for (String nome : nomes) {
+                    if (simplificarNome(nome).equals(procurado)) {
+                        return ref.getResource("/" + relativa + nome);
+                    }
+                }
+            } else {
+                // Rodando por um arquivo .jar
+                try (java.util.jar.JarFile jar = new java.util.jar.JarFile(raiz)) {
+                    for (java.util.jar.JarEntry item : java.util.Collections.list(jar.entries())) {
+                        String nome = item.getName();
+                        if (nome.startsWith(relativa)
+                                && simplificarNome(nome.substring(relativa.length()))
+                                        .equals(procurado)) {
+                            return ref.getResource("/" + nome);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Erro ao procurar imagem " + caminho + ": " + e.getMessage());
+        }
         return null;
+    }
+
+    /** Nome do arquivo sem extensao, acentos e separadores. */
+    private static String simplificarNome(String arquivo) {
+        if (arquivo.indexOf('/') >= 0
+                || !arquivo.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g)")) {
+            return "";
+        }
+        String base = arquivo.substring(0, arquivo.lastIndexOf('.'));
+        return java.text.Normalizer.normalize(base, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .replaceAll("[_\\- ]", "")
+                .toLowerCase(java.util.Locale.ROOT);
     }
 }

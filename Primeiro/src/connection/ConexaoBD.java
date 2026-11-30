@@ -6,13 +6,14 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-public class ConexaoBD {
+public class ConexaoBD implements AutoCloseable {
 	private String Servidor = "bru8p2f5jvsffanugf3l-mysql.services.clever-cloud.com";
 	private String Porta = "3306";
 	private String Usuario = "u53uxppblqifj6o1";
 	private String Senha = "pvp3qxAdChpyXf612H7v";
 	private String Database = "bru8p2f5jvsffanugf3l";
 	private Statement Comando = null;
+	private Connection Conexao = null;
 	
 	public boolean ConectaBD(){
 
@@ -45,10 +46,12 @@ public class ConexaoBD {
 		// Cria um statement, classe utilizada para
 		// enviar comandos para o BD.
 		try {
+			Conexao = conexao;
 			Comando = conexao.createStatement();
 		} catch (SQLException e) {
 			e.printStackTrace();
 			System.out.println("Erro ao utilizar BD!");
+			close();
 			return false;
 		}
 		
@@ -73,5 +76,31 @@ public class ConexaoBD {
 			e.printStackTrace();
 		}
 		return resultado;
+	}
+
+	/**
+	 * Fecha o Statement e a conexão, liberando uma das vagas do BD.
+	 * É chamado automaticamente pelo try-with-resources.
+	 */
+	@Override
+	public void close() {
+		try {
+			if (Comando != null) {
+				Comando.close();
+			}
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+
+		try {
+			if (Conexao != null) {
+				Conexao.close();
+			}
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+
+		Comando = null;
+		Conexao = null;
 	}
 }

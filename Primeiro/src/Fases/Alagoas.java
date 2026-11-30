@@ -190,9 +190,26 @@ public class Alagoas extends JFrame {
 
       }
 
-      public Alagoas() {
+      // Dados que mudam de uma fase para outra. Todo o resto (regras,
+      // cartas e balanceamento) é compartilhado por todas as fases.
+      private final String nomeFase;
+      private final java.util.function.Supplier<JFrame> telaDaRegiao;
 
-          setTitle("AshCrowm - Alagoas");
+      public Alagoas() {
+          this("Alagoas", "/imagens/cenario/Nordeste_Cenario.jpg",
+                  NordesteBase.Nordeste::new);
+      }
+
+      /** Usado pelas outras fases, que herdam desta classe. */
+      protected Alagoas(
+              String nomeFase,
+              String cenario,
+              java.util.function.Supplier<JFrame> telaDaRegiao) {
+
+          this.nomeFase = nomeFase;
+          this.telaDaRegiao = telaDaRegiao;
+
+          setTitle("AshCrowm - " + nomeFase);
 
           setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -272,13 +289,7 @@ public class Alagoas extends JFrame {
 
               ImageIcon fundoIcon = new ImageIcon(
 
-                      getClass().getResource(
-
-                              "/imagens/cenario/Nordeste_Cenario.jpg"
-
-                      )
-
-              );
+                      getClass().getResource(cenario));
 
               Image fundoImg = fundoIcon
 
@@ -735,10 +746,73 @@ public class Alagoas extends JFrame {
                           label.getWidth(),
                           label.getHeight()
                   );
+          if (carta != null) {
+              imagemRedimensionada =
+                      desenharAtributos(imagemRedimensionada, carta);
+          }
+
           label.setIcon(
                   new ImageIcon(imagemRedimensionada)
           );
           label.setText("");
+      }
+
+      // =========================
+      // NÚMEROS DAS CARTAS
+      // =========================
+
+      // Posição de cada símbolo na arte, como fração da largura e da altura.
+      private static final double[] POSICAO_MANA = {0.298, 0.320};
+      private static final double[] POSICAO_VIDA = {0.305, 0.915};
+      private static final double[] POSICAO_ATAQUE = {0.730, 0.915};
+
+      /**
+       * Escreve o custo na gota, a vida no escudo e o ataque na espada,
+       * usando os valores que vieram do BD. Curingas só têm a gota.
+       */
+      private Image desenharAtributos(Image imagemCarta, Carta carta) {
+          int largura = imagemCarta.getWidth(null);
+          int altura = imagemCarta.getHeight(null);
+          BufferedImage resultado = new BufferedImage(
+                  largura, altura, BufferedImage.TYPE_INT_ARGB);
+
+          Graphics2D g2 = resultado.createGraphics();
+          g2.drawImage(imagemCarta, 0, 0, null);
+          g2.setRenderingHint(
+                  RenderingHints.KEY_ANTIALIASING,
+                  RenderingHints.VALUE_ANTIALIAS_ON);
+
+          desenharNumero(g2, carta.getCusto(), POSICAO_MANA, largura, altura);
+          if (!ehFeitico(carta)) {
+              desenharNumero(g2, carta.getVida(), POSICAO_VIDA, largura, altura);
+              desenharNumero(g2, carta.getAtaque(), POSICAO_ATAQUE, largura, altura);
+          }
+          g2.dispose();
+          return resultado;
+      }
+
+      /** Número branco com contorno preto, centralizado na posição. */
+      private void desenharNumero(
+              Graphics2D g2, int valor, double[] posicao,
+              int largura, int altura) {
+          java.awt.Font fonte = new java.awt.Font(
+                  "Arial", java.awt.Font.BOLD, Math.max(10, altura / 9));
+          java.awt.Shape texto = fonte.createGlyphVector(
+                  g2.getFontRenderContext(), String.valueOf(valor)).getOutline();
+          java.awt.geom.Rectangle2D limites = texto.getBounds2D();
+          java.awt.Shape centralizado = java.awt.geom.AffineTransform
+                  .getTranslateInstance(
+                          largura * posicao[0] - limites.getCenterX(),
+                          altura * posicao[1] - limites.getCenterY())
+                  .createTransformedShape(texto);
+
+          g2.setStroke(new java.awt.BasicStroke(
+                  3.5f, java.awt.BasicStroke.CAP_ROUND,
+                  java.awt.BasicStroke.JOIN_ROUND));
+          g2.setColor(Color.BLACK);
+          g2.draw(centralizado);
+          g2.setColor(Color.WHITE);
+          g2.fill(centralizado);
       }
 
       private Carta cartaDoSlot(JLabel label) {
@@ -2044,7 +2118,7 @@ private void consumirCuringaLancada(Carta curinga, int slot, String mensagem) {
           jogoEncerrado = true;
 
           if (jogadorVenceu) {
-              NordesteBase.Nordeste.alagoasConcluida = true;
+              util.FasesConcluidas.marcar(nomeFase);
           }
 
           painelTabuleiro.setEntradaHabilitada(false);
@@ -2067,9 +2141,7 @@ private void consumirCuringaLancada(Carta curinga, int slot, String mensagem) {
 
           );
 
-          NordesteBase.Nordeste telaFases =
-
-                  new NordesteBase.Nordeste();
+          JFrame telaFases = telaDaRegiao.get();
 
           telaFases.setVisible(true);
 

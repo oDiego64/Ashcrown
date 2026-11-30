@@ -32,9 +32,6 @@ public class Nordeste extends JFrame {
     private static final long serialVersionUID = 1L;
     private JPanel contentPane;
 
-    // Fica true depois da vitória e vale enquanto o jogo estiver aberto.
-    public static boolean alagoasConcluida = false;
-
     public static void main(String[] args) {
         EventQueue.invokeLater(() -> {
             try {
@@ -71,33 +68,27 @@ public class Nordeste extends JFrame {
         JButton btnBA = criarBotaoImagem("BA.png", ladoBotao);
         btnBA.setBounds(margem + 4 * (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnBA);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnBA, "Bahia");
 
         JButton btnMA = criarBotaoImagem("MA.png", ladoBotao);
         btnMA.setBounds(margem + 3 * (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnMA);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnMA, "Maranhão");
 
         JButton btnPI = criarBotaoImagem("PI.png", ladoBotao);
         btnPI.setBounds(margem + 2 * (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnPI);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnPI, "Piauí");
 
         JButton btnCE = criarBotaoImagem("CE.png", ladoBotao);
         btnCE.setBounds(margem + (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnCE);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnCE, "Ceará");
 
         JButton btnAL = criarBotaoImagem("AL.png", ladoBotao);
         btnAL.setBounds(margem, y, ladoBotao, ladoBotao);
-        // Texto dourado sobre a fase concluída. É adicionado antes do botão
-        // para ficar desenhado por cima dele.
-        if (alagoasConcluida) {
-            JLabel lblConcluida = new JLabel("Fase Concluída", SwingConstants.CENTER);
-            lblConcluida.setFont(new Font("Arial", Font.BOLD, 22));
-            lblConcluida.setForeground(new Color(255, 215, 0));
-            lblConcluida.setOpaque(true);
-            lblConcluida.setBackground(Color.BLACK);
-            lblConcluida.setBounds(margem + 8, y + (ladoBotao - 36) / 2, ladoBotao - 16, 36);
-            contentPane.add(lblConcluida);
-        }
         contentPane.add(btnAL);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnAL, "Alagoas");
 
      // ==================== BOTÕES INFERIORES ====================
 

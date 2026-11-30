@@ -61,16 +61,19 @@ public class Sul extends JFrame {
         JButton btnPR = criarBotaoImagem("PR.png", ladoBotao, "PR");
         btnPR.setBounds(280, y, ladoBotao, ladoBotao);
         contentPane.add(btnPR);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnPR, "Paraná");
 
         // Santa Catarina
         JButton btnSC = criarBotaoImagem("SC.png", ladoBotao, "SC");
         btnSC.setBounds(280 + (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnSC);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnSC, "Santa Catarina");
 
         // Rio Grande do Sul
         JButton btnRS = criarBotaoImagem("RS.png", ladoBotao, "RS");
         btnRS.setBounds(280 + 2 * (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnRS);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnRS, "Rio Grande do Sul");
 
 // ==================== BOTÕES INFERIORES ====================
 

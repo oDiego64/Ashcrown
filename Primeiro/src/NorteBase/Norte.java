@@ -67,16 +67,19 @@ public class Norte extends JFrame {
         JButton btnAM = criarBotaoImagem("AM.png", ladoBotao, "AM");
         btnAM.setBounds(280 + (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnAM);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnAM, "Amazonas");
 
         // Pará
         JButton btnPA = criarBotaoImagem("PA.png", ladoBotao, "PA");
         btnPA.setBounds(280, y, ladoBotao, ladoBotao);
         contentPane.add(btnPA);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnPA, "Pará");
 
         // Rondônia
         JButton btnRO = criarBotaoImagem("RO.png", ladoBotao, "RO");
         btnRO.setBounds(280 + 2 * (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnRO);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnRO, "Rondônia");
 
         // ==================== BOTÕES INFERIORES ====================
 

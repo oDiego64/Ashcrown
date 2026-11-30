@@ -68,14 +68,17 @@ public class CentroOeste extends JFrame {
         JButton btnGO = criarBotaoImagem("GO.png", ladoBotao, "GO");
         btnGO.setBounds(margem + 2 *(ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnGO);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnGO, "Goiás");
 
         JButton btnMT = criarBotaoImagem("MT.png", ladoBotao, "MT");
         btnMT.setBounds(margem + (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnMT);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnMT, "Mato Grosso");
 
         JButton btnMS = criarBotaoImagem("MS.png", ladoBotao, "MS");
         btnMS.setBounds(margem, y, ladoBotao, ladoBotao);
         contentPane.add(btnMS);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnMS, "Mato Grosso do Sul");
 
         // ==================== BOTÕES INFERIORES ====================
 

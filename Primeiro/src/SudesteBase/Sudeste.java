@@ -68,21 +68,25 @@ public class Sudeste extends JFrame {
         JButton btnMG = criarBotaoImagem("MG.png", ladoBotao, "MG");
         btnMG.setBounds(120, y, ladoBotao, ladoBotao);
         contentPane.add(btnMG);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnMG, "Minas Gerais");
 
         // Espírito Santo
         JButton btnES = criarBotaoImagem("ES.png", ladoBotao, "ES");
         btnES.setBounds(120 + (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnES);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnES, "Espírito Santo");
 
         // Rio de Janeiro
         JButton btnRJ = criarBotaoImagem("RJ.png", ladoBotao, "RJ");
         btnRJ.setBounds(120 + 2 * (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnRJ);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnRJ, "Rio de Janeiro");
 
         // São Paulo
         JButton btnSP = criarBotaoImagem("SP.png", ladoBotao, "SP");
         btnSP.setBounds(120 + 3 * (ladoBotao + espacamento), y, ladoBotao, ladoBotao);
         contentPane.add(btnSP);
+        util.FasesConcluidas.mostrarSeConcluida(contentPane, btnSP, "São Paulo");
 
 // ==================== BOTÕES INFERIORES ====================
 

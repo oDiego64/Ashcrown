@@ -32,6 +32,9 @@ public class Nordeste extends JFrame {
     private static final long serialVersionUID = 1L;
     private JPanel contentPane;
 
+    // Fica true depois da vitória e vale enquanto o jogo estiver aberto.
+    public static boolean alagoasConcluida = false;
+
     public static void main(String[] args) {
         EventQueue.invokeLater(() -> {
             try {
@@ -83,6 +86,17 @@ public class Nordeste extends JFrame {
 
         JButton btnAL = criarBotaoImagem("AL.png", ladoBotao);
         btnAL.setBounds(margem, y, ladoBotao, ladoBotao);
+        // Texto dourado sobre a fase concluída. É adicionado antes do botão
+        // para ficar desenhado por cima dele.
+        if (alagoasConcluida) {
+            JLabel lblConcluida = new JLabel("Fase Concluída", SwingConstants.CENTER);
+            lblConcluida.setFont(new Font("Arial", Font.BOLD, 22));
+            lblConcluida.setForeground(new Color(255, 215, 0));
+            lblConcluida.setOpaque(true);
+            lblConcluida.setBackground(Color.BLACK);
+            lblConcluida.setBounds(margem + 8, y + (ladoBotao - 36) / 2, ladoBotao - 16, 36);
+            contentPane.add(lblConcluida);
+        }
         contentPane.add(btnAL);
 
      // ==================== BOTÕES INFERIORES ====================

@@ -2043,6 +2043,10 @@ private void consumirCuringaLancada(Carta curinga, int slot, String mensagem) {
 
           jogoEncerrado = true;
 
+          if (jogadorVenceu) {
+              NordesteBase.Nordeste.alagoasConcluida = true;
+          }
+
           painelTabuleiro.setEntradaHabilitada(false);
 
           String mensagem = jogadorVenceu

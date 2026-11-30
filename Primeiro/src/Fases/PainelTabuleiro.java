@@ -1322,11 +1322,10 @@ public class PainelTabuleiro extends JPanel {
 
           }
 
-          String acaoEscolhida = acoesDisponiveis.get(
-
-                  random.nextInt(acoesDisponiveis.size())
-
-          );
+          // Ao lado do muro o computador sempre ataca o muro.
+          String acaoEscolhida = podeAtacarMuro
+                  ? "ATACAR_MURO"
+                  : acoesDisponiveis.get(random.nextInt(acoesDisponiveis.size()));
 
           switch (acaoEscolhida) {
 

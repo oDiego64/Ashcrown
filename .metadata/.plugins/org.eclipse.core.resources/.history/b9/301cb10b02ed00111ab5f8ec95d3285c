@@ -1,0 +1,81 @@
+package connection;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+public class ConexaoBD {
+	private String Servidor = "localhost";
+	private String Porta = "3306";
+	private String Usuario = "root";
+	private String Senha = "root";
+	private String Database = "ashcrown";
+	private Statement Comando = null;
+	
+	public boolean ConectaBD(){
+
+		//Instanciar Driver do MySQL
+		try {
+			Class.forName("com.mysql.cj.jdbc.Driver");
+		} catch (ClassNotFoundException e) {
+			// TODO Auto-generated catch block
+			//e.printStackTrace();
+			System.out.println("Não há MySQL Instalado!");
+			return false;
+		}
+
+		String URL = "jdbc:mysql://" + Servidor + 
+					":" + Porta + "/" + Database;
+				
+		// Criar uma conexao com BD MySQL
+		Connection conexao = null;
+		try {
+			conexao = DriverManager.getConnection(
+									URL,
+									Usuario,
+									Senha);
+		} catch (SQLException e) {
+			// TODO Auto-generated catch block
+			//e.printStackTrace();
+			System.out.println("Erro ao conectar com BD!");
+			return false;
+		}
+	
+		// Cria um statement, classe utilziada para
+		// enviar comandos para o BD.
+		try {
+			Comando = conexao.createStatement();
+		} catch (SQLException e) {
+			// TODO Auto-generated catch block
+			//e.printStackTrace();
+			System.out.println("Erro ao utilizar BD!");
+			return false;
+		}
+		
+		return true;
+	}
+	
+	public boolean ExecutaSQL(String SQL){
+		try {
+			Comando.execute(SQL);
+		} catch (SQLException e) {
+			// TODO Auto-generated catch block
+			e.printStackTrace();
+			return false;
+		}
+		return true;
+	}
+	
+	public ResultSet ExecutaConsulta(String SQL){
+		ResultSet resultado = null;
+		try {
+			resultado = Comando.executeQuery(SQL);
+		} catch (SQLException e) {
+			// TODO Auto-generated catch block
+			e.printStackTrace();
+		}
+		return resultado;
+	}
+}

@@ -1,0 +1,312 @@
+cole os códigos na ordem que eles aparecem, na versão final haverá um código melhor pra criar tudo, isso esta assim pois facilita a troca de arquivos entre quem
+está fazendo o código
+----------------------------------------------------------------------
+
+DROP DATABASE IF EXISTS ashcrown;
+CREATE DATABASE ashcrown;
+USE ashcrown;
+
+-- =========================================
+-- TABELAS ORIGINAIS
+-- =========================================
+
+CREATE TABLE Fase (
+    idFase INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(45),
+    descricao VARCHAR(45),
+    numeroFase INT,
+    dificuldade VARCHAR(45)
+);
+
+CREATE TABLE Partida (
+    idPartida INT AUTO_INCREMENT PRIMARY KEY,
+    Fase_idFase INT NOT NULL,
+    CONSTRAINT fk_partida_fase
+        FOREIGN KEY (Fase_idFase) REFERENCES Fase(idFase)
+);
+
+CREATE TABLE Deck (
+    idDeck INT AUTO_INCREMENT PRIMARY KEY,
+    inicial TINYINT,
+    Partida_idPartida INT NOT NULL,
+    CONSTRAINT fk_deck_partida
+        FOREIGN KEY (Partida_idPartida) REFERENCES Partida(idPartida)
+);
+
+CREATE TABLE AtributoCarta (
+    idAtributoCarta INT AUTO_INCREMENT PRIMARY KEY,
+    ataque INT,
+    vida INT,
+    custo INT
+);
+
+CREATE TABLE Carta (
+    idCarta INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(45),
+    tipo VARCHAR(45),
+    tipoObtencao VARCHAR(45),
+    descricao VARCHAR(45),
+    imagemNormal VARCHAR(255),
+    imagemHexagonal VARCHAR(255),
+    AtributoCarta_idAtributoCarta INT NOT NULL,
+    CONSTRAINT fk_carta_atributo
+        FOREIGN KEY (AtributoCarta_idAtributoCarta)
+        REFERENCES AtributoCarta(idAtributoCarta)
+);
+
+CREATE TABLE Carta_Curinga (
+    idCarta_Curinga INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(45),
+    tipo VARCHAR(45),
+    Carta_idCarta INT NOT NULL,
+    CONSTRAINT fk_curinga_carta
+        FOREIGN KEY (Carta_idCarta) REFERENCES Carta(idCarta)
+);
+
+CREATE TABLE Carta_has_Deck (
+    Carta_idCarta INT NOT NULL,
+    Deck_idDeck INT NOT NULL,
+    PRIMARY KEY (Carta_idCarta, Deck_idDeck),
+    CONSTRAINT fk_chd_carta
+        FOREIGN KEY (Carta_idCarta) REFERENCES Carta(idCarta),
+    CONSTRAINT fk_chd_deck
+        FOREIGN KEY (Deck_idDeck) REFERENCES Deck(idDeck)
+);
+
+CREATE TABLE EstadoPartida (
+    idEstadoPartida INT AUTO_INCREMENT PRIMARY KEY,
+    vidaJogador FLOAT,
+    vidaPv FLOAT,
+    energia INT,
+    turno INT,
+    Partida_idPartida INT NOT NULL,
+    CONSTRAINT fk_estado_partida
+        FOREIGN KEY (Partida_idPartida) REFERENCES Partida(idPartida)
+);
+
+CREATE TABLE Turno (
+    idTurno INT AUTO_INCREMENT PRIMARY KEY,
+    numeroTurno INT,
+    turnoJogador TINYINT,
+    EstadoPartida_idEstadoPartida INT NOT NULL,
+    CONSTRAINT fk_turno_estado
+        FOREIGN KEY (EstadoPartida_idEstadoPartida)
+        REFERENCES EstadoPartida(idEstadoPartida)
+);
+
+CREATE TABLE Acao (
+    idAcao INT AUTO_INCREMENT PRIMARY KEY,
+    tipoAcao VARCHAR(45),
+    cartaId INT,
+    alvoId INT,
+    Turno_idTurno INT NOT NULL,
+    CONSTRAINT fk_acao_turno
+        FOREIGN KEY (Turno_idTurno) REFERENCES Turno(idTurno)
+);
+
+-- =========================================
+-- CADASTRO DAS CARTAS
+-- IDs de atributos e cartas são gerados pelo MySQL.
+-- =========================================
+
+-- Lanceiro
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (4, 4, 3);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Lanceiro', 'Guerreiro', 'Inicial', 'Ele gosta de churrasco',
+ 'imagens/normal/Lanceiro.png',
+ 'imagens/hexagonal/Lanceiro_Hex.png', @atributo);
+
+-- Mago de Fogo
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (5, 3, 4);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Mago de Fogo', 'Mago', 'Inicial', 'Dale, Bola de Fogo!',
+ 'imagens/normal/Mago_Fogo.png',
+ 'imagens/hexagonal/Mago_Fogo_Hex.png', @atributo);
+
+-- Carregar Livros
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (2, 6, 1);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Carregar Livros', 'Guerreiro', 'Inicial',
+ 'Ainda carregando livros?',
+ 'imagens/normal/Carregar_Livros.png',
+ 'imagens/hexagonal/Carregar_Livros_Hex.png', @atributo);
+
+-- Comandante
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (4, 6, 4);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Comandante', 'Guerreiro', 'Inicial',
+ 'Fortalece aliados próximos',
+ 'imagens/normal/Comandante.png',
+ 'imagens/hexagonal/Comandante_Hex.png', @atributo);
+
+-- Fogo
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (2, 2, 2);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Fogo', 'Curinga', 'Inicial', 'Quente',
+ 'imagens/normal/Fogo.png', NULL, @atributo);
+
+SET @carta_fogo = LAST_INSERT_ID();
+
+INSERT INTO Carta_Curinga (nome, tipo, Carta_idCarta)
+VALUES ('Fogo', 'Fogo', @carta_fogo);
+
+-- Gelo
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (2, 2, 2);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Gelo', 'Curinga', 'Inicial', 'Congela o alvo por 1 rodada',
+ 'imagens/normal/Gelo.png', NULL, @atributo);
+
+SET @carta_gelo = LAST_INSERT_ID();
+
+INSERT INTO Carta_Curinga (nome, tipo, Carta_idCarta)
+VALUES ('Gelo', 'Gelo', @carta_gelo);
+
+-- Eletricidade
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (3, 2, 2);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Eletricidade', 'Curinga', 'Inicial',
+ 'Dano extra e atinge vizinhos',
+ 'imagens/normal/Eletricidade.png', NULL, @atributo);
+
+SET @carta_eletricidade = LAST_INSERT_ID();
+
+INSERT INTO Carta_Curinga (nome, tipo, Carta_idCarta)
+VALUES ('Eletricidade', 'Eletricidade', @carta_eletricidade);
+
+-- Tungahur
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (2, 3, 2);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Tungahur', 'Guerreiro', 'Inicial',
+ 'Efeitos variam com as coringas',
+ 'imagens/normal/Tungahur.png',
+ 'imagens/hexagonal/Tungahur_Hex.png', @atributo);
+
+-- Chocoleu
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (6, 8, 5);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Chocoleu', 'Guerreiro', 'Inicial',
+ 'Resistente, mas fraco contra magia',
+ 'imagens/normal/Chocoleu.png',
+ 'imagens/hexagonal/Chocoleu_Hex.png', @atributo);
+
+-- Iron Nest
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (6, 9, 7);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Iron Nest', 'Construto', 'Inicial',
+ 'Ataque em área e movimento lento',
+ 'imagens/normal/Iron_Nest.png',
+ 'imagens/hexagonal/Iron_Nest_Hex.png', @atributo);
+
+-- Arqueiro Mítico
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (4, 3, 3);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Arqueiro Mítico', 'Arqueiro', 'Inicial',
+ 'Ataca de longe, mas tem pouca vida',
+ 'imagens/normal/Arqueiro_Mítico.png',
+ 'imagens/hexagonal/Arqueiro_Mitico_Hex.png', @atributo);
+
+-- Neymar
+INSERT INTO AtributoCarta (ataque, vida, custo)
+VALUES (3, 4, 3);
+SET @atributo = LAST_INSERT_ID();
+
+INSERT INTO Carta
+(nome, tipo, tipoObtencao, descricao, imagemNormal,
+ imagemHexagonal, AtributoCarta_idAtributoCarta)
+VALUES
+('Neymar', 'Guerreiro', 'Inicial', 'Neymar é Neymar',
+ 'imagens/normal/Neymar.png',
+ 'imagens/hexagonal/Neymar_Hex.png', @atributo);
+
+-- =========================================
+-- VERIFICAÇÃO
+-- =========================================
+
+SELECT
+    c.idCarta,
+    c.nome,
+    c.tipo,
+    c.tipoObtencao,
+    a.ataque,
+    a.vida,
+    a.custo
+FROM Carta c
+JOIN AtributoCarta a
+    ON c.AtributoCarta_idAtributoCarta = a.idAtributoCarta
+ORDER BY c.idCarta;
+
+SELECT COUNT(*) AS total_cartas FROM Carta;
+
+SELECT *
+FROM Carta
+ORDER BY idCarta;
+
+SELECT nome, imagemHexagonal
+FROM Carta
+WHERE imagemHexagonal IS NOT NULL;

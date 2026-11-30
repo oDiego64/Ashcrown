@@ -1,0 +1,856 @@
+package Fases;
+
+import java.awt.Dimension;
+import java.awt.EventQueue;
+import java.awt.Image;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+
+import java.awt.BasicStroke;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Polygon;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.awt.Graphics2D;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import java.awt.Color;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+
+import javax.swing.BorderFactory;
+
+import dao.CartaDAO;
+import model.Carta;
+import util.ImagensUtils;
+
+public class Alagoas extends JFrame {
+
+    private static final long serialVersionUID = 1L;
+
+    private JPanel contentPane;
+    private PainelTabuleiro painelTabuleiro;
+
+    // 4 posições fixas da mão
+    private JLabel lblCarta1;
+    private JLabel lblCarta2;
+    private JLabel lblCarta3;
+    private JLabel lblCarta4;
+
+
+
+    // Guarda qual Carta está em cada posição da mão
+    private Carta[] maoJogador = new Carta[4];
+    private Carta[] maoAdversario = new Carta[4];
+    private Carta cartaSelecionada = null;
+    private int slotCartaSelecionada = -1;
+
+    // Controle de turno
+    private boolean turnoDoJogador = true;
+    private boolean cartaJogadaNesteTurno = false;
+    
+    private int manaJogador = 4;
+    private int rodadaAtual = 1;
+    private static final int MANA_MAXIMA = 10;
+    private static final int GANHO_BASE = 2;
+    private static final int GANHO_MAXIMO = 5;
+    
+    private int vidaJogador = 100;
+    private int vidaMaximaJogador = 100;
+
+    private int vidaAdversario = 100;
+    private int vidaMaximaAdversario = 100;
+
+    private JLabel lblVidaJogador;
+    private JLabel lblVidaAdversario;
+
+    private List<Carta> poolDeCartasJogaveis;
+    private Carta ultimaCartaJogada;
+    
+    private JLabel lblMana;
+
+
+    /**
+     * Launch the application.
+     */
+    public static void main(String[] args) {
+
+        EventQueue.invokeLater(new Runnable() {
+
+            public void run() {
+
+                try {
+
+                    Alagoas frame = new Alagoas();
+                    frame.setVisible(true);
+
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+
+            }
+        });
+    }
+
+
+    /**
+     * Create the frame.
+     */
+    public Alagoas() {
+
+        setTitle("AshCrowm - Alagoas");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setResizable(false);
+
+        contentPane = new JPanel();
+        contentPane.setBorder(null);
+        contentPane.setLayout(null);
+        contentPane.setPreferredSize(new Dimension(1280, 720));
+
+        setContentPane(contentPane);
+        
+        lblMana = new JLabel();
+        lblMana.setBounds(365, 605, 60, 60);
+        contentPane.add(lblMana);
+        
+        JButton btnPassarTurno = new JButton("Passar Turno");
+        btnPassarTurno.setBounds(1145, 15, 120, 35);
+        btnPassarTurno.addActionListener(e -> finalizarTurno());
+        contentPane.add(btnPassarTurno);
+        
+        lblVidaJogador = new JLabel();
+        lblVidaJogador.setBounds(490, 675, 300, 30);
+        contentPane.add(lblVidaJogador);
+
+        lblVidaAdversario = new JLabel();
+        lblVidaAdversario.setBounds(490, 15, 300, 30);
+        contentPane.add(lblVidaAdversario);
+
+
+        // =========================
+        // FUNDO / TABULEIRO
+        // =========================
+
+        JLabel lblFundo = null;
+
+        try {
+
+            ImageIcon fundoIcon = new ImageIcon(
+                    getClass().getResource(
+                            "/imagens/cenario/Nordeste_Cenario.jpg"
+                    )
+            );
+
+            Image fundoImg = fundoIcon
+                    .getImage()
+                    .getScaledInstance(
+                            1280,
+                            720,
+                            Image.SCALE_SMOOTH
+                    );
+
+            lblFundo = new JLabel(new ImageIcon(fundoImg));
+
+            lblFundo.setBounds(
+                    0,
+                    0,
+                    1280,
+                    720
+            );
+
+            contentPane.add(lblFundo);
+
+        } catch (Exception e) {
+
+            System.err.println(
+                    "Imagem de fundo não encontrada."
+            );
+
+        }
+
+        painelTabuleiro = new PainelTabuleiro();
+        painelTabuleiro.setAoClicarCasa(
+                this::colocarCartaNoTabuleiro
+        );
+
+        painelTabuleiro.setBounds(
+                0,
+                0,
+                1280,
+                720
+        );
+
+        contentPane.add(painelTabuleiro);
+
+
+        // =========================
+        // MÃO DO JOGADOR (lados do muro)
+        // =========================
+
+        lblCarta1 = new JLabel();
+        lblCarta1.setBounds(10, 525, 172, 180);
+        contentPane.add(lblCarta1);
+
+        lblCarta2 = new JLabel();
+        lblCarta2.setBounds(190, 525, 172, 180);
+        contentPane.add(lblCarta2);
+
+        lblCarta3 = new JLabel();
+        lblCarta3.setBounds(918, 525, 172, 180);
+        contentPane.add(lblCarta3);
+
+        lblCarta4 = new JLabel();
+        lblCarta4.setBounds(1098, 525, 172, 180);
+        contentPane.add(lblCarta4);
+
+
+
+   
+
+
+        // =========================
+        // CARREGA AS 4 CARTAS
+        // =========================
+
+        carregarMaosIniciais();
+        configurarCliquesMao();
+
+        contentPane.setComponentZOrder(lblCarta1, 0);
+        contentPane.setComponentZOrder(lblCarta2, 1);
+        contentPane.setComponentZOrder(lblCarta3, 2);
+        contentPane.setComponentZOrder(lblCarta4, 3);
+        contentPane.setComponentZOrder(btnPassarTurno, 4);
+        contentPane.setComponentZOrder(lblMana, 5);
+        contentPane.setComponentZOrder(lblVidaJogador, 6);
+        contentPane.setComponentZOrder(lblVidaAdversario, 7);
+        contentPane.setComponentZOrder(painelTabuleiro, 8);
+        
+        atualizarLabelMana();
+        atualizarBarrasDeVida();
+
+        if (lblFundo != null) {
+            contentPane.setComponentZOrder(
+                    lblFundo,
+                    contentPane.getComponentCount() - 1
+            );
+        }
+
+        // Mantém a área interna em 1280 x 720
+        pack();
+        setLocationRelativeTo(null);
+    }
+
+
+    /**
+     * Busca todas as cartas "Inicial",
+     * embaralha e coloca até 4 na mão.
+     */
+    private void carregarMaosIniciais() {
+
+        CartaDAO cartaDAO = new CartaDAO();
+
+        List<Carta> cartasDisponiveis =
+                cartaDAO.buscarCartasIniciais();
+
+        if (cartasDisponiveis.isEmpty()) {
+
+            System.err.println(
+                    "Nenhuma carta inicial encontrada."
+            );
+
+            return;
+        }
+        
+     // Cartas Curinga não entram no baralho jogável (ainda)
+        poolDeCartasJogaveis = new ArrayList<>();
+
+        for (Carta carta : cartasDisponiveis) {
+
+            if (!"Curinga".equalsIgnoreCase(carta.getTipo())) {
+                poolDeCartasJogaveis.add(carta);
+            }
+        }
+
+
+        // =========================
+        // MÃO DO JOGADOR
+        // =========================
+
+        List<Carta> cartasJogador =
+                new ArrayList<>(poolDeCartasJogaveis);
+
+        Collections.shuffle(cartasJogador);
+
+        JLabel[] slots = {
+                lblCarta1,
+                lblCarta2,
+                lblCarta3,
+                lblCarta4
+        };
+
+        int quantidadeJogador =
+                Math.min(4, cartasJogador.size());
+
+        for (int i = 0; i < quantidadeJogador; i++) {
+
+            Carta carta =
+                    cartasJogador.get(i);
+
+            maoJogador[i] = carta;
+
+            colocarImagemNoSlot(
+                    slots[i],
+                    carta.getImagemNormal()
+            );
+
+            System.out.println(
+                    "Jogador - Carta "
+                    + (i + 1)
+                    + ": "
+                    + carta.getNome()
+            );
+        }
+
+
+        // =========================
+        // MÃO DO ADVERSÁRIO
+        // =========================
+
+        List<Carta> cartasAdversario =
+                new java.util.ArrayList<>(cartasDisponiveis);
+
+        Collections.shuffle(cartasAdversario);
+
+        int quantidadeAdversario =
+                Math.min(4, cartasAdversario.size());
+
+        for (int i = 0; i < quantidadeAdversario; i++) {
+
+            Carta carta =
+                    cartasAdversario.get(i);
+
+            maoAdversario[i] = carta;
+
+            System.out.println(
+                    "Adversário - Carta "
+                    + (i + 1)
+                    + ": "
+                    + carta.getNome()
+            );
+        }
+    }
+
+
+    /**
+     * Carrega uma imagem existente dentro de src
+     * e adapta ao tamanho atual do JLabel.
+     */
+    private void colocarImagemNoSlot(
+            JLabel label,
+            String caminhoImagem) {
+
+        if (caminhoImagem == null
+                || caminhoImagem.isBlank()) {
+
+            return;
+        }
+
+
+        // Banco possui:
+        // imagens/normal/Cavaleiro.jpg
+        //
+        // getResource precisa:
+        // /imagens/normal/Cavaleiro.jpg
+
+        String caminhoResource =
+                caminhoImagem.startsWith("/")
+                ? caminhoImagem
+                : "/" + caminhoImagem;
+
+
+        URL recurso =
+                getClass().getResource(caminhoResource);
+
+
+        if (recurso == null) {
+
+            System.err.println(
+                    "Imagem não encontrada: "
+                    + caminhoResource
+            );
+
+            return;
+        }
+
+
+        ImageIcon iconOriginal =
+                new ImageIcon(recurso);
+
+
+        Image imagemRedimensionada =
+                ImagensUtils.escalarComTransparencia(
+                        iconOriginal.getImage(),
+                        label.getWidth(),
+                        label.getHeight()
+                );
+
+
+        label.setIcon(
+                new ImageIcon(imagemRedimensionada)
+        );
+
+        label.setText("");
+    }
+
+    private void configurarCliquesMao() {
+
+        JLabel[] slots = {
+                lblCarta1,
+                lblCarta2,
+                lblCarta3,
+                lblCarta4
+        };
+
+        for (int i = 0; i < slots.length; i++) {
+
+            final int indice = i;
+
+            slots[i].addMouseListener(new MouseAdapter() {
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+
+                    selecionarCartaDaMao(indice);
+                }
+            });
+        }
+    }
+
+    private void selecionarCartaDaMao(int indice) {
+
+        if (!turnoDoJogador) {
+
+            System.out.println(
+                    "Aguarde o turno do adversário."
+            );
+
+            return;
+        }
+
+        if (cartaJogadaNesteTurno) {
+
+            System.out.println(
+                    "Você já jogou uma carta neste turno."
+            );
+
+            return;
+        }
+
+        if (maoJogador[indice].getCusto() > manaJogador) {
+
+            System.out.println(
+                    "Mana insuficiente para jogar "
+                    + maoJogador[indice].getNome()
+                    + " (custo "
+                    + maoJogador[indice].getCusto()
+                    + ", você tem "
+                    + manaJogador
+                    + ")."
+            );
+
+            return;
+        }
+
+        // Clicou novamente na mesma carta
+        if (slotCartaSelecionada == indice) {
+            cancelarSelecaoCarta();
+            return;
+        }
+
+        // Remove destaque da carta anterior
+        removerDestaqueDasCartas();
+
+        // Seleciona a nova carta
+        slotCartaSelecionada = indice;
+        cartaSelecionada = maoJogador[indice];
+
+        JLabel[] slots = {
+                lblCarta1,
+                lblCarta2,
+                lblCarta3,
+                lblCarta4
+        };
+
+        // Destaque visual
+        slots[indice].setBorder(
+                BorderFactory.createLineBorder(
+                        Color.YELLOW,
+                        3
+                )
+        );
+
+        // MOSTRA AS CASAS DO TABULEIRO
+        painelTabuleiro.setMostrarCasasValidas(true);
+
+        System.out.println(
+                "Carta selecionada: "
+                + cartaSelecionada.getNome()
+        );
+    }
+
+    private void cancelarSelecaoCarta() {
+
+        removerDestaqueDasCartas();
+
+        cartaSelecionada = null;
+        slotCartaSelecionada = -1;
+
+        painelTabuleiro.setMostrarCasasValidas(false);
+
+        System.out.println(
+                "Seleção cancelada."
+        );
+    }
+
+    private void removerDestaqueDasCartas() {
+
+        lblCarta1.setBorder(null);
+        lblCarta2.setBorder(null);
+        lblCarta3.setBorder(null);
+        lblCarta4.setBorder(null);
+    }
+
+    private void colocarCartaNoTabuleiro(
+            int indiceCasa) {
+
+        // Nenhuma carta selecionada
+        if (cartaSelecionada == null) {
+            return;
+        }
+
+        // Casa já possui uma carta
+        if (painelTabuleiro.casaOcupada(indiceCasa)) {
+
+            System.out.println(
+                    "Essa casa já está ocupada."
+            );
+
+            return;
+        }
+
+
+        Carta cartaQueSeraColocada =
+                cartaSelecionada;
+
+        int slotUsado =
+                slotCartaSelecionada;
+
+
+        // Coloca no tabuleiro
+        painelTabuleiro.colocarCarta(
+                indiceCasa,
+                cartaQueSeraColocada,
+                "JOGADOR"
+        );
+
+
+        // =========================
+        // ESVAZIA O SLOT DA MÃO
+        // =========================
+
+        maoJogador[slotUsado] = null;
+
+        JLabel[] slots = {
+                lblCarta1,
+                lblCarta2,
+                lblCarta3,
+                lblCarta4
+        };
+
+        slots[slotUsado].setIcon(null);
+        slots[slotUsado].setText("");
+        slots[slotUsado].setBorder(null);
+
+
+        // =========================
+        // LIMPA A SELEÇÃO
+        // =========================
+
+        cartaSelecionada = null;
+        slotCartaSelecionada = -1;
+
+        painelTabuleiro.setMostrarCasasValidas(false);
+
+        // Já jogou a única carta permitida neste turno
+        manaJogador -= cartaQueSeraColocada.getCusto();
+        atualizarLabelMana();
+        cartaJogadaNesteTurno = true;
+
+
+        System.out.println(
+                "Carta colocada: "
+                + cartaQueSeraColocada.getNome()
+                + " | Casa: "
+                + indiceCasa
+        );
+    }
+
+
+    // =========================
+    // SISTEMA DE TURNO
+    // =========================
+
+    private void finalizarTurno() {
+
+        if (!turnoDoJogador) {
+            return;
+        }
+
+        // Cancela qualquer seleção pendente
+        cancelarSelecaoCarta();
+
+        turnoDoJogador = false;
+        painelTabuleiro.setEntradaHabilitada(false);
+
+        System.out.println(
+                "Turno do jogador encerrado. Vez do adversário..."
+        );
+
+        jogarTurnoAdversario();
+    }
+
+    private void jogarTurnoAdversario() {
+
+        painelTabuleiro.setTurnoAtual("ADVERSARIO");
+
+        // =========================
+        // JOGA UMA CARTA ALEATÓRIA
+        // =========================
+
+        List<Integer> indicesComCarta = new ArrayList<>();
+
+        for (int i = 0; i < maoAdversario.length; i++) {
+
+            if (maoAdversario[i] != null) {
+                indicesComCarta.add(i);
+            }
+        }
+
+        if (!indicesComCarta.isEmpty()) {
+
+            int slotEscolhido = indicesComCarta.get(
+                    new Random().nextInt(indicesComCarta.size())
+            );
+
+            Carta cartaEscolhida = maoAdversario[slotEscolhido];
+
+            boolean colocou =
+                    painelTabuleiro.colocarCartaAdversarioAleatoria(
+                            cartaEscolhida
+                    );
+
+            if (colocou) {
+
+                maoAdversario[slotEscolhido] = null;
+
+                System.out.println(
+                        "Adversário jogou: "
+                        + cartaEscolhida.getNome()
+                );
+            }
+        }
+
+
+        // =========================
+        // MOVE AS CARTAS JÁ EM CAMPO
+        // =========================
+
+        painelTabuleiro.moverCartasAdversarioAleatoriamente();
+
+
+        // =========================
+        // ENCERRA O TURNO DO ADVERSÁRIO
+        // =========================
+
+        encerrarTurnoAdversario();
+    }
+
+    private void encerrarTurnoAdversario() {
+
+        painelTabuleiro.passarTurno();
+        painelTabuleiro.setTurnoAtual("JOGADOR");
+        painelTabuleiro.setEntradaHabilitada(true);
+
+        cartaJogadaNesteTurno = false;
+        turnoDoJogador = true;
+        
+        rodadaAtual++;
+
+        int ganho = calcularGanhoDeManaNestaRodada(rodadaAtual);
+        manaJogador = Math.min(manaJogador + ganho, MANA_MAXIMA);
+
+        atualizarLabelMana();
+
+        System.out.println(
+                "Rodada "
+                + rodadaAtual
+                + " | Ganhou "
+                + ganho
+                + " de mana | Mana atual: "
+                + manaJogador
+        );
+
+        System.out.println(
+                "Turno do adversário encerrado. Sua vez!"
+        );
+    }
+    
+    private void atualizarLabelMana() {
+
+        lblMana.setIcon(criarIconeMana(manaJogador));
+    }
+    
+    private ImageIcon criarIconeMana(int valor) {
+
+        int tamanho = 60;
+
+        BufferedImage imagem = new BufferedImage(
+                tamanho,
+                tamanho,
+                BufferedImage.TYPE_INT_ARGB
+        );
+
+        Graphics2D g2 = imagem.createGraphics();
+
+        g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+        );
+
+        // Carrega a imagem do cristal de mana de vocês
+        URL recurso = getClass().getResource("/imagens/other/Mana.png");
+
+        if (recurso != null) {
+
+            ImageIcon iconOriginal = new ImageIcon(recurso);
+
+            Image manaEscalada = ImagensUtils.escalarComTransparencia(
+                    iconOriginal.getImage(),
+                    tamanho,
+                    tamanho
+            );
+
+            g2.drawImage(manaEscalada, 0, 0, null);
+
+        } else {
+
+            System.err.println(
+                    "Imagem de mana não encontrada: /imagens/other/Mana.png"
+            );
+        }
+
+        // Número por cima
+        String texto = String.valueOf(valor);
+
+        g2.setFont(new Font("Arial", Font.BOLD, 22));
+        FontMetrics fm = g2.getFontMetrics();
+
+        int deslocamentoParaBaixo = 8;
+
+        int textoX = (tamanho - fm.stringWidth(texto)) / 2;
+        int textoY = (tamanho - fm.getHeight()) / 2 + fm.getAscent() + deslocamentoParaBaixo;
+
+        g2.setColor(Color.BLACK);
+        g2.drawString(texto, textoX + 1, textoY + 1);
+
+        g2.setColor(Color.WHITE);
+        g2.drawString(texto, textoX, textoY);
+
+        g2.dispose();
+
+        return new ImageIcon(imagem);
+    }
+    private int calcularGanhoDeManaNestaRodada(int rodada) {
+
+        int ganho = GANHO_BASE + ((rodada - 1) / 4);
+
+        return Math.min(ganho, GANHO_MAXIMO);
+    }
+    
+    private void atualizarBarrasDeVida() {
+
+        lblVidaJogador.setIcon(
+                criarBarraDeVida(vidaJogador, vidaMaximaJogador, 300, 30)
+        );
+
+        lblVidaAdversario.setIcon(
+                criarBarraDeVida(vidaAdversario, vidaMaximaAdversario, 300, 30)
+        );
+    }
+
+    private ImageIcon criarBarraDeVida(
+            int atual,
+            int maximo,
+            int largura,
+            int altura) {
+
+        BufferedImage imagem = new BufferedImage(
+                largura,
+                altura,
+                BufferedImage.TYPE_INT_ARGB
+        );
+
+        Graphics2D g2 = imagem.createGraphics();
+
+        g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+        );
+
+        // Fundo (parte vazia/perdida)
+        g2.setColor(new Color(60, 0, 0));
+        g2.fillRoundRect(0, 0, largura, altura, 10, 10);
+
+        // Preenchimento proporcional (vida atual)
+        double proporcao = maximo > 0 ? (double) atual / maximo : 0;
+        proporcao = Math.max(0, Math.min(1, proporcao));
+
+        int larguraPreenchida = (int) (largura * proporcao);
+
+        g2.setColor(new Color(40, 180, 40));
+        g2.fillRoundRect(0, 0, larguraPreenchida, altura, 10, 10);
+
+        // Borda
+        g2.setColor(Color.BLACK);
+        g2.setStroke(new BasicStroke(2));
+        g2.drawRoundRect(1, 1, largura - 2, altura - 2, 10, 10);
+
+        // Texto (atual/maximo) por cima
+        String texto = atual + "/" + maximo;
+
+        g2.setFont(new Font("Arial", Font.BOLD, 16));
+        FontMetrics fm = g2.getFontMetrics();
+
+        int textoX = (largura - fm.stringWidth(texto)) / 2;
+        int textoY = (altura - fm.getHeight()) / 2 + fm.getAscent();
+
+        g2.setColor(Color.BLACK);
+        g2.drawString(texto, textoX + 1, textoY + 1);
+
+        g2.setColor(Color.WHITE);
+        g2.drawString(texto, textoX, textoY);
+
+        g2.dispose();
+
+        return new ImageIcon(imagem);
+    }
+    
+    
+}

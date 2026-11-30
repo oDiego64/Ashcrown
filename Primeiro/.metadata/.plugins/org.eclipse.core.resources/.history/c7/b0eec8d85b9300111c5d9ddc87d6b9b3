@@ -1,0 +1,461 @@
+package Fases;
+
+import java.awt.Color;
+
+import util.ImagensUtils;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Polygon;
+import java.awt.RenderingHints;
+import java.util.ArrayList;
+import java.util.List;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.Image;
+import java.net.URL;
+
+import javax.swing.ImageIcon;
+
+import model.Carta;
+
+import javax.swing.JPanel;
+
+public class PainelTabuleiro extends JPanel {
+
+    private static final long serialVersionUID = 1L;
+
+    private final List<Polygon> casasJogador = new ArrayList<>();
+
+    private boolean mostrarCasasValidas = false;
+    private java.util.function.IntConsumer aoClicarCasa;
+    private final Carta[] cartasNasCasas = new Carta[54];
+    
+    private final boolean[] cartasMovidas = new boolean[54];
+    private int casaSelecionadaMovimento = -1;
+    private final List<Integer> casasValidasMovimento = new ArrayList<>();
+
+    // Valores para calibrar com a imagem do tabuleiro
+    private static final int ESPACO_X = 70;
+
+    private static final int RAIO_X = 34;
+    private static final int RAIO_Y = 38;
+    
+    private static final int TOTAL_LINHAS = 9;
+    private static final int COLUNAS = 6;
+    private static final int PRIMEIRA_LINHA_JOGADOR = 6;
+
+
+    public PainelTabuleiro() {
+
+        setOpaque(false);
+
+        criarCasasJogador();
+        
+        addMouseListener(new MouseAdapter() {
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+
+                int indiceCasa = encontrarCasa(e.getX(), e.getY());
+
+                if (indiceCasa == -1) {
+                    return;
+                }
+
+                // MODO COLOCAR CARTA NOVA (veio da mão)
+                if (mostrarCasasValidas) {
+
+                    if (aoClicarCasa != null) {
+                        aoClicarCasa.accept(indiceCasa);
+                    }
+
+                    return;
+                }
+                
+                // JÁ TEM UMA CARTA SELECIONADA PRA MOVER -> tenta mover pro destino
+                if (casaSelecionadaMovimento != -1) {
+
+                    if (casasValidasMovimento.contains(indiceCasa)) {
+                        moverCarta(casaSelecionadaMovimento, indiceCasa);
+                    }
+
+                    cancelarMovimento();
+                    return;
+                }
+
+                // NENHUM MODO ATIVO -> tenta selecionar uma carta pra mover
+                selecionarCartaParaMover(indiceCasa);
+            }
+        });
+    }
+
+
+    private void criarCasasJogador() {
+
+
+        casasJogador.clear();
+
+        int[] posicoesY = {
+                129, 189, 248, 308, 367, 427, 486, 546, 605
+        };
+
+        for (int linha = 0; linha < TOTAL_LINHAS; linha++) {
+
+            int primeiroX = (linha % 2 == 0) ? 443 : 477;
+
+            criarLinha(primeiroX, posicoesY[linha]);
+        }
+    }
+
+
+    private void criarLinha(int primeiroX, int y) {
+
+        for (int coluna = 0; coluna < 6; coluna++) {
+
+            int centroX =
+                    primeiroX + (coluna * ESPACO_X);
+
+            Polygon hexagono =
+                    criarHexagono(centroX, y);
+
+            casasJogador.add(hexagono);
+        }
+    }
+    
+    private int encontrarCasa(int x, int y) {
+
+        for (int i = 0; i < casasJogador.size(); i++) {
+
+            if (casasJogador.get(i).contains(x, y)) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+
+    private Polygon criarHexagono(int x, int y) {
+
+        int[] pontosX = {
+                x,
+                x + RAIO_X,
+                x + RAIO_X,
+                x,
+                x - RAIO_X,
+                x - RAIO_X
+        };
+
+        int[] pontosY = {
+                y - RAIO_Y,
+                y - (RAIO_Y / 2),
+                y + (RAIO_Y / 2),
+                y + RAIO_Y,
+                y + (RAIO_Y / 2),
+                y - (RAIO_Y / 2)
+        };
+
+        return new Polygon(
+                pontosX,
+                pontosY,
+                6
+        );
+    }
+
+
+    public void setMostrarCasasValidas(
+            boolean mostrar) {
+
+        this.mostrarCasasValidas = mostrar;
+
+        repaint();
+    }
+    
+    public boolean casaOcupada(int indiceCasa) {
+
+        return cartasNasCasas[indiceCasa] != null;
+    }
+    public void setAoClicarCasa(
+            java.util.function.IntConsumer acao) {
+
+        this.aoClicarCasa = acao;
+    }
+    public void colocarCarta(int indiceCasa, Carta carta) {
+
+        if (indiceCasa < 0 || indiceCasa >= cartasNasCasas.length) {
+            return;
+        }
+
+        if (cartasNasCasas[indiceCasa] != null) {
+            return;
+        }
+
+        cartasNasCasas[indiceCasa] = carta;
+
+        repaint();
+    }
+
+
+    @Override
+    protected void paintComponent(Graphics g) {
+
+        super.paintComponent(g);
+
+        Graphics2D g2 =
+                (Graphics2D) g.create();
+
+        g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+        );
+
+
+        // =========================
+        // CARTAS JÁ COLOCADAS
+        // =========================
+
+        for (int i = 0; i < cartasNasCasas.length; i++) {
+
+            Carta carta = cartasNasCasas[i];
+
+            if (carta == null) {
+                continue;
+            }
+
+            Polygon casa = casasJogador.get(i);
+
+            desenharCartaNaCasa(
+                    g2,
+                    carta,
+                    casa
+            );
+        }
+
+
+        // =========================
+        // DESTAQUE DAS CASAS VÁLIDAS
+        // =========================
+
+        if (mostrarCasasValidas) {
+
+            for (int i = 0; i < casasJogador.size(); i++) {
+
+                // Casa ocupada não é válida
+                if (cartasNasCasas[i] != null) {
+                    continue;
+                }
+
+                Polygon casa =
+                        casasJogador.get(i);
+
+                g2.setColor(
+                        new Color(
+                                255,
+                                255,
+                                0,
+                                70
+                        )
+                );
+
+                g2.fillPolygon(casa);
+
+                g2.setColor(Color.YELLOW);
+                g2.drawPolygon(casa);
+            }
+        }
+
+        // =========================
+        // DESTAQUE DO MODO MOVIMENTO
+        // =========================
+
+        if (casaSelecionadaMovimento != -1) {
+
+            for (int destino : casasValidasMovimento) {
+
+                Polygon casa = casasJogador.get(destino);
+
+                g2.setColor(new Color(0, 200, 255, 70));
+                g2.fillPolygon(casa);
+
+                g2.setColor(new Color(0, 200, 255));
+                g2.drawPolygon(casa);
+            }
+
+            Polygon origemPoly =
+                    casasJogador.get(casaSelecionadaMovimento);
+
+            g2.setColor(Color.CYAN);
+            g2.setStroke(new java.awt.BasicStroke(3));
+            g2.drawPolygon(origemPoly);
+            g2.setStroke(new java.awt.BasicStroke(1));
+        }
+
+        g2.dispose();
+    }
+    private void desenharCartaNaCasa(
+            Graphics2D g2,
+            Carta carta,
+            Polygon casa) {
+
+        String caminhoImagem =
+                carta.getImagemHexagonal();
+
+        if (caminhoImagem == null
+                || caminhoImagem.isBlank()) {
+
+            return;
+        }
+
+        String caminhoResource =
+                caminhoImagem.startsWith("/")
+                ? caminhoImagem
+                : "/" + caminhoImagem;
+
+        URL recurso =
+                getClass().getResource(caminhoResource);
+
+        if (recurso == null) {
+
+            System.err.println(
+                    "Imagem hexagonal não encontrada: "
+                    + caminhoResource
+            );
+
+            return;
+        }
+
+        ImageIcon icon =
+                new ImageIcon(recurso);
+
+        java.awt.Rectangle limites =
+                casa.getBounds();
+
+        Image imagem =
+                ImagensUtils.escalarComTransparencia(
+                        icon.getImage(),
+                        limites.width,
+                        limites.height
+                );
+
+        g2.drawImage(
+                imagem,
+                limites.x,
+                limites.y,
+                limites.width,
+                limites.height,
+                null
+        );
+    }
+    
+    /**
+     * Calcula os índices das 6 casas vizinhas de uma casa,
+     * considerando que a linha do meio (linha ímpar) é
+     * deslocada para a direita em relação às outras.
+     */
+    private List<Integer> vizinhos(int indice) {
+
+        List<Integer> resultado = new ArrayList<>();
+
+        int linha = indice / 6;
+        int coluna = indice % 6;
+
+        boolean linhaImpar = (linha % 2 == 1);
+
+        int[][] direcoes;
+
+        if (linhaImpar) {
+            direcoes = new int[][] {
+                    {+1, 0}, {-1, 0},
+                    {+1, -1}, {0, -1},
+                    {+1, +1}, {0, +1}
+            };
+        } else {
+            direcoes = new int[][] {
+                    {+1, 0}, {-1, 0},
+                    {0, -1}, {-1, -1},
+                    {0, +1}, {-1, +1}
+            };
+        }
+
+        for (int[] direcao : direcoes) {
+
+            int novaColuna = coluna + direcao[0];
+            int novaLinha = linha + direcao[1];
+
+            if (novaColuna < 0 || novaColuna >= 6) {
+                continue;
+            }
+
+            if (novaLinha < 0 || novaLinha >= 3) {
+                continue;
+            }
+
+            resultado.add(novaLinha * 6 + novaColuna);
+        }
+
+        return resultado;
+    }
+
+    private void selecionarCartaParaMover(int indiceCasa) {
+
+        if (cartasNasCasas[indiceCasa] == null) {
+            return;
+        }
+
+        if (cartasMovidas[indiceCasa]) {
+            System.out.println("Essa carta já se moveu neste turno.");
+            return;
+        }
+
+        casaSelecionadaMovimento = indiceCasa;
+        casasValidasMovimento.clear();
+
+        for (int vizinho : vizinhos(indiceCasa)) {
+
+            if (cartasNasCasas[vizinho] == null) {
+                casasValidasMovimento.add(vizinho);
+            }
+        }
+
+        repaint();
+    }
+
+    private void cancelarMovimento() {
+
+        casaSelecionadaMovimento = -1;
+        casasValidasMovimento.clear();
+
+        repaint();
+    }
+
+    private void moverCarta(int origem, int destino) {
+
+        Carta carta = cartasNasCasas[origem];
+
+        cartasNasCasas[destino] = carta;
+        cartasNasCasas[origem] = null;
+
+        cartasMovidas[destino] = true;
+
+        System.out.println(
+                "Carta movida: "
+                + carta.getNome()
+                + " | "
+                + origem
+                + " -> "
+                + destino
+        );
+
+        repaint();
+    }
+
+    /**
+     * Chame isso quando o turno passar, pra liberar
+     * todas as cartas pra se moverem de novo.
+     */
+    public void passarTurno() {
+
+        java.util.Arrays.fill(cartasMovidas, false);
+        cancelarMovimento();
+    }
+}

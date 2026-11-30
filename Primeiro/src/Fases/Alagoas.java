@@ -1294,6 +1294,10 @@ private void consumirCuringaLancada(Carta curinga, int slot, String mensagem) {
 
           ultimaCartaJogada = null;
 
+          // Resolve queimadura, gelo e raio nas cartas do jogador.
+          painelTabuleiro.encerrarTurnoDe("JOGADOR");
+          if (vidaJogador <= 0 || vidaAdversario <= 0) return;
+
           turnoDoJogador = false;
 
           painelTabuleiro.setEntradaHabilitada(false);

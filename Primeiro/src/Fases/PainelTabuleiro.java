@@ -80,51 +80,41 @@ public class PainelTabuleiro extends JPanel {
 
           new boolean[TOTAL_LINHAS * COLUNAS];
 
-  // Quantidade de ataques realizados por cada tropa no turno atual.
-  private final int[] ataquesRealizadosNaCasa =
-          new int[TOTAL_LINHAS * COLUNAS];
-
-  // Efeitos das cartas
-
-  private final String[] efeitoNaCasa =
-
-          new String[TOTAL_LINHAS * COLUNAS];
-
-  private final int[] turnosQueimadura =
-
-          new int[TOTAL_LINHAS * COLUNAS];
-
-  // Dano causado por rodada enquanto a carta estiver queimada.
-
-  private final int[] danoQueimadura =
-
-          new int[TOTAL_LINHAS * COLUNAS];
-
-  private final int[] turnosEletricidade = new int[TOTAL_LINHAS * COLUNAS];
-  private final int[] danoEletricidade = new int[TOTAL_LINHAS * COLUNAS];
-  private final int[] turnosFogoTerreno = new int[TOTAL_LINHAS * COLUNAS];
-  private final int[] danoFogoTerreno = new int[TOTAL_LINHAS * COLUNAS];
-  private final String[] donoFogoTerreno = new String[TOTAL_LINHAS * COLUNAS];
-
-  // Regras novas ativadas somente na fase Alagoas.
-  private boolean mecanicasEvolucaoAlagoas = false;
-
-  private final int[] turnosCongelamento =
-          new int[TOTAL_LINHAS * COLUNAS];
-  // Efeitos dos feitiços (curingas): Raio impede de atacar e Gelo impede de mover.
-  // Valor 1 = vale durante a próxima rodada do alvo.
+  // Estados das tropas. Cada efeito dura até o fim do próximo turno do
+  // dono da carta atingida (ver encerrarTurnoDe).
+  private final boolean[] queimando = new boolean[TOTAL_LINHAS * COLUNAS];
   private final int[] turnosSemAtaque = new int[TOTAL_LINHAS * COLUNAS];
   private final int[] turnosSemMovimento = new int[TOTAL_LINHAS * COLUNAS];
+
+  // Regras de fusão ativadas somente na fase Alagoas.
+  private boolean mecanicasEvolucaoAlagoas = false;
+
   // Avisos para o jogador (a tela do jogo mostra na interface).
   private java.util.function.Consumer<String> aoAvisar;
 
-  private final int[] bonusAtaque =
-
-          new int[TOTAL_LINHAS * COLUNAS];
-
   // Impede o Iron Nest de agir no turno seguinte ao movimento.
-
   private final int[] esperaIronNest = new int[TOTAL_LINHAS * COLUNAS];
+
+  // =========================
+  // BALANCEAMENTO (ajuste aqui)
+  // Alcances em número de casas. Vida, ataque e custo ficam no BD.
+  // =========================
+  private static final int ALCANCE_PERTO = 1;     // Tungahur, Carregar Livros, Comandante
+  private static final int ALCANCE_LANCEIRO = 2;
+  private static final int ALCANCE_MAGO = 3;
+  private static final int ALCANCE_ARQUEIRO = 3;
+  private static final int ALCANCE_NEYMAR = 4;
+  private static final int ALCANCE_IRON_NEST = 5;
+  private static final int ALCANCE_SNIPER = 6;    // Kitik (Chocoleu)
+
+  private static final int PASSOS_NORMAL = 1;
+  private static final int PASSOS_COMANDANTE = 2;
+  private static final int PASSOS_NEYMAR = 2;     // drible
+
+  private static final int ALCANCE_BUFF_COMANDANTE = 1;
+  private static final int BUFF_COMANDANTE = 2;
+  private static final int DANO_QUEIMADURA = 1;
+
 
   private int casaComMouseEmCima = -1;
 
@@ -549,77 +539,6 @@ public class PainelTabuleiro extends JPanel {
 
   }
 
-  public boolean aplicarFeiticoNaCasa(
-
-          int indiceCasa,
-
-          String dono) {
-
-      if (!indiceValido(indiceCasa)) {
-
-          return false;
-
-      }
-
-      if (cartasNasCasas[indiceCasa] == null) {
-
-          return false;
-
-      }
-
-      if (!dono.equals(donoCasa[indiceCasa])) {
-
-          return false;
-
-      }
-
-      if (feiticoSelecionado == null) {
-
-          return false;
-
-      }
-
-      String nome = feiticoSelecionado.toLowerCase();
-
-      if (nome.contains("fogo")) {
-
-          efeitoNaCasa[indiceCasa] = "FOGO";
-
-      } else if (nome.contains("gelo")) {
-
-          efeitoNaCasa[indiceCasa] = "GELO";
-
-      } else if (
-
-              nome.contains("eletricidade")
-
-              || nome.contains("raio")
-
-              || nome.contains("elétr")) {
-
-          efeitoNaCasa[indiceCasa] = "ELETRICIDADE";
-
-      } else {
-
-          return false;
-
-      }
-
-      cancelarSelecaoFeitico();
-
-      System.out.println(
-
-              "Feitiço aplicado em "
-
-              + cartasNasCasas[indiceCasa].getNome()
-
-      );
-
-      repaint();
-
-      return true;
-
-  }
 
   /**
 
@@ -813,12 +732,9 @@ public class PainelTabuleiro extends JPanel {
 
       donoCasa[indiceCasa] = dono;
 
-      vidaAtualNaCasa[indiceCasa] = ehIronNest(carta) ? Math.max(9, carta.getVida())
-
-              : ehChocoleu(carta) ? Math.max(8, carta.getVida()) : carta.getVida();
+      vidaAtualNaCasa[indiceCasa] = carta.getVida();
 
       cartasMovidas[indiceCasa] = true;
-      aplicarDanoAoEntrarNoTerreno(indiceCasa);
 
       repaint();
 
@@ -927,206 +843,165 @@ public class PainelTabuleiro extends JPanel {
 
   }
 
+  /** Ataque do BD + bônus do Mago + bônus do Comandante. */
   public int getAtaqueAtualNaCasa(int indice) {
-
-      if (!indiceValido(indice)
-
-              || cartasNasCasas[indice] == null) {
-
+      if (!indiceValido(indice) || cartasNasCasas[indice] == null) {
           return 0;
+      }
+      int ataque = cartasNasCasas[indice].getAtaque();
 
+      // Mago: +1 para cada Carregar Livros aliado no tabuleiro.
+      if (ehMago(cartasNasCasas[indice])) {
+          ataque += contarCarregadoresAliados(donoCasa[indice]);
       }
 
-      int ataque = cartasNasCasas[indice].getAtaque()
-
-              + bonusAtaque[indice];
-
-      if (ehChocoleu(cartasNasCasas[indice]) || ehIronNest(cartasNasCasas[indice])) {
-
-          ataque += 2;
-
+      // Comandante: +2 para aliados próximos. Não acumula com dois
+      // Comandantes e não passa o efeito da curinga dele.
+      if (temComandanteAliadoPerto(indice)) {
+          ataque += BUFF_COMANDANTE;
       }
-
-      if (ehArqueiroMitico(cartasNasCasas[indice])
-
-              && obterEfeitoParaAtaque(indice) != null) {
-
-          ataque += 2;
-
-      }
-
-      // Comandante: concede +1 de ataque aos aliados adjacentes.
-
-      for (int vizinho : vizinhos(indice)) {
-
-          if (cartasNasCasas[vizinho] != null
-
-                  && ehComandante(cartasNasCasas[vizinho])
-
-                  && donoCasa[indice] != null
-
-                  && donoCasa[indice].equals(donoCasa[vizinho])) {
-
-              ataque += 1;
-
-          }
-
-      }
-
       return ataque;
+  }
 
+  private boolean temComandanteAliadoPerto(int indice) {
+      for (int i = 0; i < cartasNasCasas.length; i++) {
+          if (i != indice
+                  && ehComandante(cartasNasCasas[i])
+                  && donoCasa[indice].equals(donoCasa[i])
+                  && distanciaEntreCasas(indice, i) <= ALCANCE_BUFF_COMANDANTE) {
+              return true;
+          }
+      }
+      return false;
+  }
+
+  private int contarCarregadoresAliados(String dono) {
+      int quantidade = 0;
+      for (int i = 0; i < cartasNasCasas.length; i++) {
+          if (ehCarregadorLivros(cartasNasCasas[i]) && dono.equals(donoCasa[i])) {
+              quantidade++;
+          }
+      }
+      return quantidade;
   }
 
   // =========================
-
-  // HABILIDADE DO CARREGADOR DE LIVROS
-
+  // TIPOS DE TROPA
   // =========================
 
   private boolean ehMago(Carta carta) {
-
-      if (carta == null || carta.getNome() == null) {
-
-          return false;
-
-      }
-
-      String nome = carta.getNome().toLowerCase();
-
-      return nome.contains("mago") || nome.contains("tungahur");
-
-  }
-
-  private boolean ehTungahur(Carta carta) {
-
-      return carta != null
-
-              && carta.getNome() != null
-
-              && carta.getNome().toLowerCase().contains("tungahur");
-
-  }
-
-  /**
-
-   * Ativa a habilidade do Tungahur.
-
-   * A queimadura é aplicada quando ele acerta um inimigo.
-
-   */
-
-  public void aplicarHabilidadeMagoFogo(int indiceCasa) {
-
-        if (!indiceValido(indiceCasa)
-
-                || cartasNasCasas[indiceCasa] == null) {
-
-            return;
-
-        }
-
-        Carta mago = cartasNasCasas[indiceCasa];
-
-        if (mago.getNome() == null
-
-                || !mago.getNome().toLowerCase().contains("tungahur")
-
-                && !mago.getNome().toLowerCase().contains("mago")) {
-
-            return;
-
-        }
-
-        System.out.println(
-
-            "Tungahur está preparado para utilizar magia de fogo!"
-
-        );
-
-        repaint();
-
-    }
-
-  public void aplicarHabilidadeTungahur(int indiceCasa) {
-
-      if (!indiceValido(indiceCasa)
-
-              || !ehTungahur(cartasNasCasas[indiceCasa])) {
-
-          return;
-
-      }
-
-      System.out.println(
-
-              "Tungahur preparado: seus ataques aplicam queimadura!"
-
-      );
-
-      repaint();
-
+      return chaveCarta(carta).startsWith("mago");
   }
 
   private boolean ehCarregadorLivros(Carta carta) {
+      String nome = chaveCarta(carta);
+      return nome.startsWith("carregar livros") || nome.startsWith("carregador");
+  }
 
-      if (carta == null || carta.getNome() == null) {
+  private boolean ehLanceiro(Carta carta) {
+      return chaveCarta(carta).startsWith("lanceiro");
+  }
 
-          return false;
+  private boolean ehComandante(Carta carta) {
+      return chaveCarta(carta).startsWith("comandante");
+  }
 
+  private boolean ehArqueiro(Carta carta) {
+      return chaveCarta(carta).startsWith("arqueiro");
+  }
+
+  private boolean ehSniper(Carta carta) {
+      String nome = chaveCarta(carta);
+      return nome.startsWith("chocoleu") || nome.startsWith("kitik");
+  }
+
+  private boolean ehNeymar(Carta carta) {
+      return chaveCarta(carta).startsWith("neymar");
+  }
+
+  private boolean ehIronNest(Carta carta) {
+      return chaveCarta(carta).startsWith("iron nest");
+  }
+
+  private int alcanceDeAtaque(Carta carta) {
+      if (ehLanceiro(carta)) return ALCANCE_LANCEIRO;
+      if (ehMago(carta)) return ALCANCE_MAGO;
+      if (ehArqueiro(carta)) return ALCANCE_ARQUEIRO;
+      if (ehNeymar(carta)) return ALCANCE_NEYMAR;
+      if (ehIronNest(carta)) return ALCANCE_IRON_NEST;
+      if (ehSniper(carta)) return ALCANCE_SNIPER;
+      return ALCANCE_PERTO;
+  }
+
+  private int passosDeMovimento(Carta carta) {
+      if (ehComandante(carta)) return PASSOS_COMANDANTE;
+      if (ehNeymar(carta)) return PASSOS_NEYMAR;
+      return PASSOS_NORMAL;
+  }
+
+  /** Casas para onde a tropa pode andar (vazio se estiver congelada). */
+  private List<Integer> obterMovimentos(int origem) {
+      List<Integer> resultado = new ArrayList<>();
+      if (turnosSemMovimento[origem] > 0) return resultado;
+
+      int passos = passosDeMovimento(cartasNasCasas[origem]);
+      int[] distancias = new int[cartasNasCasas.length];
+      java.util.Arrays.fill(distancias, -1);
+      List<Integer> fila = new ArrayList<>();
+      fila.add(origem);
+      distancias[origem] = 0;
+
+      // Só atravessa casas vazias: outras tropas bloqueiam o caminho.
+      for (int pos = 0; pos < fila.size(); pos++) {
+          int atual = fila.get(pos);
+          if (distancias[atual] >= passos) continue;
+          for (int vizinho : vizinhos(atual)) {
+              if (distancias[vizinho] != -1 || cartasNasCasas[vizinho] != null) continue;
+              distancias[vizinho] = distancias[atual] + 1;
+              resultado.add(vizinho);
+              fila.add(vizinho);
+          }
       }
+      return resultado;
+  }
 
-      String nome = carta.getNome().toLowerCase();
+  /** Inimigos dentro do alcance (vazio se estiver atingida pelo raio). */
+  private List<Integer> obterAlvos(int origem) {
+      List<Integer> resultado = new ArrayList<>();
+      if (turnosSemAtaque[origem] > 0) return resultado;
 
-      return nome.contains("carregador de livros")
+      int alcance = alcanceDeAtaque(cartasNasCasas[origem]);
+      for (int destino = 0; destino < cartasNasCasas.length; destino++) {
+          if (cartasNasCasas[destino] != null
+                  && !donoCasa[destino].equals(donoCasa[origem])
+                  && distanciaEntreCasas(origem, destino) <= alcance) {
+              resultado.add(destino);
+          }
+      }
+      return resultado;
+  }
 
-              || nome.contains("carregar livros");
 
+  // Usados pelas classes do pacote "habilidade". As regras são aplicadas
+  // automaticamente no cálculo de ataque e no combate.
+  public void aplicarHabilidadeMagoFogo(int indiceCasa) {
+      repaint();
+  }
+
+  public void aplicarHabilidadeTungahur(int indiceCasa) {
+      repaint();
+  }
+
+  public void aplicarHabilidadeComandante(int indiceCasa) {
+      repaint();
   }
 
   public int contarMagosNoTabuleiro() {
-
       int quantidade = 0;
-
       for (Carta carta : cartasNasCasas) {
-
-          if (ehMago(carta)) {
-
-              quantidade++;
-
-          }
-
+          if (ehMago(carta)) quantidade++;
       }
-
       return quantidade;
-
-  }
-
-  private boolean existeCarregadorLivrosNoTabuleiro() {
-
-      for (Carta carta : cartasNasCasas) {
-
-          if (ehCarregadorLivros(carta)) {
-
-              return true;
-
-          }
-
-      }
-
-      return false;
-
-  }
-
-  public String getEfeitoNaCasa(int indice) {
-
-      if (!indiceValido(indice)) {
-
-          return null;
-
-      }
-
-      return efeitoNaCasa[indice];
-
   }
 
   public List<Integer> getCasasVizinhas(int indice) {
@@ -1189,191 +1064,6 @@ public class PainelTabuleiro extends JPanel {
 
   }
 
-  // =========================
-
-  // HABILIDADE DO LANCEIRO
-
-  // =========================
-
-  private boolean ehLanceiro(Carta carta) {
-
-      return carta != null
-
-              && carta.getNome() != null
-
-              && (carta.getNome().toLowerCase().contains("lanceiro")
-
-                      || carta.getNome().toLowerCase().contains("lancer"));
-
-  }
-
-  private boolean ehComandante(Carta carta) {
-
-      return carta != null
-
-              && carta.getNome() != null
-
-              && carta.getNome().toLowerCase().contains("comandante");
-
-  }
-
-  private boolean ehArqueiroMitico(Carta carta) {
-
-      if (carta == null || carta.getNome() == null) {
-
-          return false;
-
-      }
-
-      // Normaliza acentos: "Mítico" e "Mitico" passam a ser reconhecidos.
-
-      String nomeNormalizado = java.text.Normalizer.normalize(
-
-              carta.getNome().toLowerCase().replace("_", " "),
-
-              java.text.Normalizer.Form.NFD
-
-      ).replaceAll("\\p{M}", "");
-
-      return nomeNormalizado.contains("arqueiro")
-
-              && nomeNormalizado.contains("mitic");
-
-  }
-
-  private boolean ehChocoleu(Carta carta) {
-
-      return carta != null && carta.getNome() != null
-
-              && carta.getNome().toLowerCase().contains("chocoleu");
-
-  }
-
-  private boolean ehNeymar(Carta carta) {
-
-      return carta != null && carta.getNome() != null
-
-              && carta.getNome().toLowerCase().contains("neymar");
-
-  }
-
-  private boolean ehIronNest(Carta carta) {
-
-      return carta != null && carta.getNome() != null
-
-              && carta.getNome().toLowerCase().replace("_", " ")
-
-                      .contains("iron nest");
-
-  }
-
-  /**
-
-   * Ativa a habilidade do Comandante.
-
-   * O bônus é calculado dinamicamente em getAtaqueAtualNaCasa(),
-
-   * evitando que o ataque dos aliados aumente indefinidamente.
-
-   */
-
-  public void aplicarHabilidadeComandante(int indiceCasa) {
-
-      if (!indiceValido(indiceCasa)
-
-              || !ehComandante(cartasNasCasas[indiceCasa])) {
-
-          return;
-
-      }
-
-      int aliadosAfetados = 0;
-
-      for (int vizinho : vizinhos(indiceCasa)) {
-
-          if (cartasNasCasas[vizinho] != null
-
-                  && donoCasa[indiceCasa] != null
-
-                  && donoCasa[indiceCasa].equals(donoCasa[vizinho])) {
-
-              aliadosAfetados++;
-
-          }
-
-      }
-
-      System.out.println(
-
-              "Comandante ativado: " + aliadosAfetados
-
-              + " aliados adjacentes recebem +1 de ataque."
-
-      );
-
-      repaint();
-
-  }
-
-  /**
-
-   * Retorna o efeito próprio da tropa ou, se ela não tiver um,
-
-   * o efeito mais fraco transmitido por um Comandante aliado adjacente.
-
-   */
-
-  private String obterEfeitoParaAtaque(int indiceCasa) {
-
-      if (!indiceValido(indiceCasa)
-
-              || cartasNasCasas[indiceCasa] == null) {
-
-          return null;
-
-      }
-
-      if (efeitoNaCasa[indiceCasa] != null) {
-
-          return efeitoNaCasa[indiceCasa];
-
-      }
-
-      for (int vizinho : vizinhos(indiceCasa)) {
-
-          if (cartasNasCasas[vizinho] != null
-
-                  && ehComandante(cartasNasCasas[vizinho])
-
-                  && donoCasa[indiceCasa] != null
-
-                  && donoCasa[indiceCasa].equals(donoCasa[vizinho])
-
-                  && efeitoNaCasa[vizinho] != null) {
-
-              return efeitoNaCasa[vizinho];
-
-          }
-
-      }
-
-      return null;
-
-  }
-
-  private boolean efeitoFoiTransmitido(int indiceCasa) {
-
-      if (!indiceValido(indiceCasa)
-
-              || efeitoNaCasa[indiceCasa] != null) {
-
-          return false;
-
-      }
-
-      return obterEfeitoParaAtaque(indiceCasa) != null;
-
-  }
 
   private int distanciaEntreCasas(int origem, int destino) {
 
@@ -1457,166 +1147,35 @@ public class PainelTabuleiro extends JPanel {
 
       }
 
-      boolean arqueiroPodeAtacarNovamente =
-
-              ehArqueiroMitico(cartasNasCasas[indiceCasa])
-
-              && ataquesRealizadosNaCasa[indiceCasa] == 1
-
-              && !cartasMovidas[indiceCasa];
-
-      if ((cartasMovidas[indiceCasa] && !arqueiroPodeAtacarNovamente)
-
-              || esperaIronNest[indiceCasa] > 0) {
-
-          System.out.println(
-
-                  "Essa carta já agiu neste turno."
-
-          );
-
-          return;
-
-      }
-
-      if (turnosCongelamento[indiceCasa] > 0) {
-          System.out.println(
-                  cartasNasCasas[indiceCasa].getNome()
-                  + " está congelada!"
-          );
-          avisar(cartasNasCasas[indiceCasa].getNome() + " está congelada!");
+      if (cartasMovidas[indiceCasa] || esperaIronNest[indiceCasa] > 0) {
+          System.out.println("Essa carta já agiu neste turno.");
           return;
       }
+
+      String nomeTropa = cartasNasCasas[indiceCasa].getNome();
       if (turnosSemMovimento[indiceCasa] > 0
               && turnosSemAtaque[indiceCasa] > 0) {
-          avisar(cartasNasCasas[indiceCasa].getNome()
-                  + " não pode se mover nem atacar nesta rodada!");
+          avisar(nomeTropa + " não pode se mover nem atacar nesta rodada!");
           return;
       }
 
       casaSelecionadaMovimento = indiceCasa;
-
       casasValidasMovimento.clear();
-
       casasValidasAtaque.clear();
+      casasValidasMovimento.addAll(obterMovimentos(indiceCasa));
+      casasValidasAtaque.addAll(obterAlvos(indiceCasa));
 
-      boolean lanceiro = ehLanceiro(cartasNasCasas[indiceCasa]);
-
-      boolean arqueiroMitico = ehArqueiroMitico(cartasNasCasas[indiceCasa]);
-
-      if (arqueiroPodeAtacarNovamente) {
-
-          // Após o primeiro ataque, o Arqueiro Mítico só pode atacar novamente.
-
-      } else if (ehNeymar(cartasNasCasas[indiceCasa])) {
-
-          casasValidasMovimento.addAll(obterMovimentosNeymar(indiceCasa));
-
-      } else {
-
-          for (int vizinho : vizinhos(indiceCasa)) {
-
-              if (cartasNasCasas[vizinho] == null) {
-
-                  casasValidasMovimento.add(vizinho);
-
-              }
-
-          }
-
-      }
-
-      // Apenas o Lanceiro possui alcance de ataque de duas casas.
-
-      int alcanceAtaque = lanceiro ? 2 : 1;
-
-      for (int destino = 0; destino < cartasNasCasas.length; destino++) {
-
-          if (cartasNasCasas[destino] == null) {
-
-              continue;
-
-          }
-
-          if (donoCasa[destino].equals(donoCasa[indiceCasa])) {
-
-              continue;
-
-          }
-
-          int distancia = distanciaEntreCasas(indiceCasa, destino);
-
-          if (distancia >= 1 && distancia <= alcanceAtaque) {
-              casasValidasAtaque.add(destino);
-          }
-      }
       // Gelo impede mover; Raio impede atacar.
       if (turnosSemMovimento[indiceCasa] > 0) {
-          casasValidasMovimento.clear();
-          avisar(cartasNasCasas[indiceCasa].getNome()
-                  + " está congelada: não pode se mover nesta rodada.");
+          avisar(nomeTropa + " está congelada: não pode se mover nesta rodada.");
       }
       if (turnosSemAtaque[indiceCasa] > 0) {
-          casasValidasAtaque.clear();
-          avisar(cartasNasCasas[indiceCasa].getNome()
-                  + " está atordoada pelo raio: não pode atacar nesta rodada.");
+          avisar(nomeTropa + " está atordoada pelo raio: não pode atacar nesta rodada.");
       }
+
       repaint();
   }
 
-  /**
-
-   * Drible: Neymar alcança casas vazias a até 2 hexágonos.
-
-   * A busca só atravessa casas vazias; unidades bloqueiam o caminho.
-
-   */
-
-  private List<Integer> obterMovimentosNeymar(int origem) {
-
-      List<Integer> resultado = new ArrayList<>();
-
-      int[] distancias = new int[cartasNasCasas.length];
-
-      java.util.Arrays.fill(distancias, -1);
-
-      List<Integer> fila = new ArrayList<>();
-
-      fila.add(origem);
-
-      distancias[origem] = 0;
-
-      for (int pos = 0; pos < fila.size(); pos++) {
-
-          int atual = fila.get(pos);
-
-          if (distancias[atual] >= 2) {
-
-              continue;
-
-          }
-
-          for (int vizinho : vizinhos(atual)) {
-
-              if (distancias[vizinho] != -1 || cartasNasCasas[vizinho] != null) {
-
-                  continue;
-
-              }
-
-              distancias[vizinho] = distancias[atual] + 1;
-
-              resultado.add(vizinho);
-
-              fila.add(vizinho);
-
-          }
-
-      }
-
-      return resultado;
-
-  }
 
   private void cancelarMovimento() {
 
@@ -1631,85 +1190,32 @@ public class PainelTabuleiro extends JPanel {
   }
 
   private void moverCarta(int origem, int destino) {
-
       Carta carta = cartasNasCasas[origem];
-
       String dono = donoCasa[origem];
 
-      int vida = vidaAtualNaCasa[origem];
-
       cartasNasCasas[destino] = carta;
-
-      ataquesRealizadosNaCasa[destino] = 0;
-
       donoCasa[destino] = dono;
-
-      vidaAtualNaCasa[destino] = vida;
-
-      efeitoNaCasa[destino] = efeitoNaCasa[origem];
-
-      turnosQueimadura[destino] = turnosQueimadura[origem];
-
-      danoQueimadura[destino] = danoQueimadura[origem];
-
-      turnosCongelamento[destino] =
-
-              turnosCongelamento[origem];
-      turnosEletricidade[destino] = turnosEletricidade[origem];
-      danoEletricidade[destino] = danoEletricidade[origem];
+      vidaAtualNaCasa[destino] = vidaAtualNaCasa[origem];
+      queimando[destino] = queimando[origem];
       turnosSemAtaque[destino] = turnosSemAtaque[origem];
       turnosSemMovimento[destino] = turnosSemMovimento[origem];
-      bonusAtaque[destino] = bonusAtaque[origem];
 
-      esperaIronNest[destino] = esperaIronNest[origem];
-
-      cartasNasCasas[origem] = null;
-
-      ataquesRealizadosNaCasa[origem] = 0;
-
-      donoCasa[origem] = null;
-
-      vidaAtualNaCasa[origem] = 0;
-
-      efeitoNaCasa[origem] = null;
-
-      turnosQueimadura[origem] = 0;
-
-      danoQueimadura[origem] = 0;
-
-      turnosCongelamento[origem] = 0;
-      turnosEletricidade[origem] = 0;
-      danoEletricidade[origem] = 0;
-      turnosSemAtaque[origem] = 0;
-      turnosSemMovimento[origem] = 0;
-      bonusAtaque[origem] = 0;
-
-      esperaIronNest[origem] = 0;
-
+      removerCartaDaCasa(origem);
       cartasMovidas[destino] = true;
-      aplicarDanoAoEntrarNoTerreno(destino);
 
       if (ehIronNest(carta)) {
-
           esperaIronNest[destino] = 1;
-
           System.out.println("Iron Nest ficará sem agir no próximo turno após se movimentar.");
-
       }
-
-      System.out.println(
-
-              "Carta movida (" + dono + "): "
-
-              + carta.getNome()
-
-              + " | " + origem + " -> " + destino
-
-      );
-
+      System.out.println("Carta movida (" + dono + "): " + carta.getNome()
+              + " | " + origem + " -> " + destino);
       repaint();
-
   }
+
+  // =========================
+  // ADVERSÁRIO
+  // =========================
+
 
   // =========================
 
@@ -1749,12 +1255,9 @@ public class PainelTabuleiro extends JPanel {
 
       donoCasa[escolhida] = "ADVERSARIO";
 
-      vidaAtualNaCasa[escolhida] = ehIronNest(carta) ? Math.max(9, carta.getVida())
-
-              : ehChocoleu(carta) ? Math.max(8, carta.getVida()) : carta.getVida();
+      vidaAtualNaCasa[escolhida] = carta.getVida();
 
       cartasMovidas[escolhida] = true;
-      aplicarDanoAoEntrarNoTerreno(escolhida);
 
       repaint();
 
@@ -1786,78 +1289,12 @@ public class PainelTabuleiro extends JPanel {
 
           }
 
-          if (turnosCongelamento[i] > 0) {
+          List<Integer> opcoesMovimento = obterMovimentos(i);
+          List<Integer> opcoesAtaque = obterAlvos(i);
 
-              continue;
-
-          }
-
-          List<Integer> opcoesMovimento = new ArrayList<>();
-
-          List<Integer> opcoesAtaque = new ArrayList<>();
-
-          boolean lanceiro = ehLanceiro(cartasNasCasas[i]);
-
-          boolean arqueiroMitico = ehArqueiroMitico(cartasNasCasas[i]);
-
-          // Neymar também usa o Drible quando controlado pela IA.
-
-          if (ehNeymar(cartasNasCasas[i])) {
-
-              opcoesMovimento.addAll(obterMovimentosNeymar(i));
-
-          } else {
-
-              for (int vizinho : vizinhos(i)) {
-
-                  if (cartasNasCasas[vizinho] == null) {
-
-                      opcoesMovimento.add(vizinho);
-
-                  }
-
-              }
-
-          }
-
-          // Apenas o Lanceiro possui alcance de ataque de duas casas.
-
-          int alcanceAtaque = lanceiro ? 2 : 1;
-
-          for (int destino = 0; destino < cartasNasCasas.length; destino++) {
-
-              if (cartasNasCasas[destino] == null) {
-
-                  continue;
-
-              }
-
-              if (donoCasa[destino].equals(donoCasa[i])) {
-
-                  continue;
-
-              }
-
-              int distancia = distanciaEntreCasas(i, destino);
-
-              if (distancia >= 1 && distancia <= alcanceAtaque) {
-
-                  opcoesAtaque.add(destino);
-
-              }
-
-          }
-
+          // Raio também impede atacar o muro.
           boolean podeAtacarMuro =
-                  i / COLUNAS == TOTAL_LINHAS - 1;
-          // Gelo impede mover; Raio impede atacar (inclusive o muro).
-          if (turnosSemMovimento[i] > 0) {
-              opcoesMovimento.clear();
-          }
-          if (turnosSemAtaque[i] > 0) {
-              opcoesAtaque.clear();
-              podeAtacarMuro = false;
-          }
+                  i / COLUNAS == TOTAL_LINHAS - 1 && turnosSemAtaque[i] == 0;
 
           List<String> acoesDisponiveis = new ArrayList<>();
 
@@ -1909,42 +1346,6 @@ public class PainelTabuleiro extends JPanel {
 
                   atacarCarta(i, destinoAtaque);
 
-                  // A IA também utiliza o segundo ataque do Arqueiro Mítico.
-
-                  if (ehArqueiroMitico(cartasNasCasas[i])
-
-                          && ataquesRealizadosNaCasa[i] == 1
-
-                          && cartasNasCasas[i] != null) {
-
-                      List<Integer> segundosAlvos = new ArrayList<>();
-
-                      for (int alvo = 0; alvo < cartasNasCasas.length; alvo++) {
-
-                          if (cartasNasCasas[alvo] != null
-
-                                  && !donoCasa[alvo].equals(donoCasa[i])
-
-                                  && distanciaEntreCasas(i, alvo) == 1) {
-
-                              segundosAlvos.add(alvo);
-
-                          }
-
-                      }
-
-                      if (!segundosAlvos.isEmpty()) {
-
-                          int segundoAlvo = segundosAlvos.get(
-
-                                  random.nextInt(segundosAlvos.size()));
-
-                          atacarCarta(i, segundoAlvo);
-
-                      }
-
-                  }
-
                   break;
 
               case "MOVER":
@@ -1965,12 +1366,6 @@ public class PainelTabuleiro extends JPanel {
 
   }
 
-  // =========================
-
-  // SISTEMA DE EFEITOS
-
-  // =========================
-
   private String chaveCarta(Carta carta) {
       if (carta == null || carta.getNome() == null) return "";
       String nome = java.text.Normalizer.normalize(
@@ -1981,428 +1376,77 @@ public class PainelTabuleiro extends JPanel {
               .replaceAll("\\s+", " ").trim();
   }
 
-  private void aplicarQueimadura(int casa, int rodadas, int dano) {
-      if (!indiceValido(casa) || cartasNasCasas[casa] == null) return;
-      turnosQueimadura[casa] = Math.max(turnosQueimadura[casa], rodadas);
-      danoQueimadura[casa] = Math.max(danoQueimadura[casa], dano);
-  }
+  // =========================
+  // SISTEMA DE EFEITOS
+  // =========================
 
-  private void aplicarCongelamento(int casa, int rodadas) {
-      if (!indiceValido(casa) || cartasNasCasas[casa] == null) return;
-      turnosCongelamento[casa] = Math.max(turnosCongelamento[casa], rodadas);
-  }
-
-  private void aplicarEletricidade(int casa, int rodadas, int dano) {
-      if (!indiceValido(casa) || cartasNasCasas[casa] == null) return;
-      turnosEletricidade[casa] = Math.max(turnosEletricidade[casa], rodadas);
-      danoEletricidade[casa] = Math.max(danoEletricidade[casa], dano);
-  }
-
-  private void marcarHexagonoEmChamas(int casa, int rodadas, int dano, String donoAtaque) {
-      if (!indiceValido(casa) || donoAtaque == null) return;
-      turnosFogoTerreno[casa] = Math.max(turnosFogoTerreno[casa], rodadas);
-      danoFogoTerreno[casa] = Math.max(danoFogoTerreno[casa], dano);
-      donoFogoTerreno[casa] = donoAtaque;
-      if (cartasNasCasas[casa] != null
-              && !donoAtaque.equals(donoCasa[casa])) {
-          aplicarQueimadura(casa, turnosFogoTerreno[casa], danoFogoTerreno[casa]);
-      }
-  }
-
-  private void aplicarDanoAoEntrarNoTerreno(int casa) {
-      if (!mecanicasEvolucaoAlagoas || !indiceValido(casa)
-              || cartasNasCasas[casa] == null) return;
-      if (turnosFogoTerreno[casa] > 0 && donoFogoTerreno[casa] != null
-              && !donoFogoTerreno[casa].equals(donoCasa[casa])) {
-          aplicarQueimadura(casa, turnosFogoTerreno[casa],
-                  Math.max(1, danoFogoTerreno[casa]));
-      }
-  }
-
-  private void aplicarEfeitoDeAtaque(
-
-          int origem,
-
-          int destino) {
-
-      String efeito = obterEfeitoParaAtaque(origem);
-
-      boolean transmitido = efeitoFoiTransmitido(origem);
-
-      if (cartasNasCasas[origem] == null
-
+  /** Só cartas de fusão passam o efeito do elemento ao atacar. */
+  private void aplicarEfeitoDeFusao(Carta atacante, int destino) {
+      if (!"Fusao".equalsIgnoreCase(atacante.getTipoObtencao())
               || cartasNasCasas[destino] == null) {
-
           return;
-
       }
+      String nome = chaveCarta(atacante);
+      String alvo = cartasNasCasas[destino].getNome();
 
-      if (mecanicasEvolucaoAlagoas) {
-          String nome = chaveCarta(cartasNasCasas[origem]);
-
-          // Tungahur: suas variantes mantêm a magia elemental própria.
-          if (nome.startsWith("tungahur")) {
-              if (nome.contains("gelo")) {
-                  aplicarCongelamento(destino, 2);
-                  return;
-              } else if (nome.contains("fogo")) {
-                  aplicarQueimadura(destino, 2, 2);
-                  return;
-              } else if (nome.contains("raio") || nome.contains("eletricidade")) {
-                  for (int vizinho : vizinhos(destino)) {
-                      if (cartasNasCasas[vizinho] != null
-                              && donoCasa[vizinho] != null
-                              && !donoCasa[vizinho].equals(donoCasa[origem])) {
-                          causarDano(vizinho, 2);
-                      }
-                  }
-                  return;
-              }
-          }
-
-          // Mago: a carta-base é fogo; as fusões substituem o elemento.
-          if (nome.startsWith("mago")) {
-              if (nome.contains("gelo")) {
-                  aplicarCongelamento(destino, 2);
-              } else if (nome.contains("raio") || nome.contains("eletricidade")) {
-                  aplicarEletricidade(destino, 2, 2);
-              } else if (nome.contains("fogo")) {
-                  aplicarQueimadura(destino, 2, 1);
-              }
-              return;
-          }
-
-          // Lanceiro e Comandante de fogo ganham queimadura no acerto.
-          if ((nome.startsWith("lanceiro") || nome.startsWith("comandante"))
-                  && nome.contains("fogo")) {
-              aplicarQueimadura(destino, 2, 1);
-              return;
-          }
-
-          if (nome.startsWith("carregar livros") || nome.startsWith("carregador")) {
-              if (nome.contains("fogo")) aplicarQueimadura(destino, 2, 1);
-              else if (nome.contains("gelo")) aplicarCongelamento(destino, 1);
-              else if (nome.contains("raio") || nome.contains("eletricidade"))
-                  aplicarEletricidade(destino, 2, 2);
-              if (nome.contains("fogo") || nome.contains("gelo")
-                      || nome.contains("raio") || nome.contains("eletricidade")) return;
-          }
-
-          if (nome.startsWith("arqueiro")) {
-              if (nome.contains("fogo")) aplicarQueimadura(destino, 2, 2);
-              else if (nome.contains("gelo")) aplicarCongelamento(destino, 3);
-              else if (nome.contains("raio") || nome.contains("eletricidade"))
-                  aplicarEletricidade(destino, 3, 2);
-              if (nome.contains("fogo") || nome.contains("gelo")
-                      || nome.contains("raio") || nome.contains("eletricidade")) return;
-          }
+      if (nome.endsWith(" fogo")) {
+          queimando[destino] = true;
+          System.out.println(alvo + " está queimando!");
+      } else if (nome.endsWith(" gelo")) {
+          turnosSemMovimento[destino] = 1;
+          System.out.println(alvo + " não poderá se mover na próxima rodada!");
+      } else if (nome.endsWith(" raio") || nome.endsWith(" eletricidade")) {
+          turnosSemAtaque[destino] = 1;
+          System.out.println(alvo + " não poderá atacar na próxima rodada!");
       }
-
-      boolean tungahur = ehTungahur(cartasNasCasas[origem]);
-
-      // Tungahur possui fogo naturalmente, mesmo sem coringa.
-
-      if (efeito == null && tungahur) {
-
-          turnosQueimadura[destino] = 2;
-
-          danoQueimadura[destino] = 1;
-
-          System.out.println(
-
-                  cartasNasCasas[destino].getNome()
-
-                  + " recebeu queimadura do Tungahur!"
-
-          );
-
-          return;
-
-      }
-
-      if (efeito == null) {
-
-          return;
-
-      }
-
-      boolean arqueiroMitico = ehArqueiroMitico(cartasNasCasas[origem]);
-
-      if ("FOGO".equals(efeito)) {
-
-          // A especialidade do Tungahur fortalece sua coringa de Fogo.
-
-          if (tungahur && !transmitido) {
-
-              turnosQueimadura[destino] = 3;
-
-              danoQueimadura[destino] = 2;
-
-              System.out.println(
-
-                      cartasNasCasas[destino].getNome()
-
-                      + " recebeu queimadura intensificada do Tungahur!"
-
-              );
-
-          } else if (arqueiroMitico && !transmitido) {
-
-              turnosQueimadura[destino] = 2;
-
-              danoQueimadura[destino] = 2;
-
-              System.out.println(cartasNasCasas[destino].getNome()
-
-                      + " recebeu fogo fortalecido do Arqueiro Mítico!");
-
-          } else {
-
-              // Fogo normal: 1 de dano por 2 rodadas.
-
-              // Fogo transmitido pelo Comandante: 1 de dano por 1 rodada.
-
-              turnosQueimadura[destino] = transmitido ? 1 : 2;
-
-              danoQueimadura[destino] = 1;
-
-              System.out.println(
-
-                      cartasNasCasas[destino].getNome()
-
-                      + " recebeu queimadura!"
-
-              );
-
-          }
-
-      } else if ("GELO".equals(efeito)) {
-
-          turnosCongelamento[destino] = arqueiroMitico && !transmitido ? 2 : 1;
-
-          System.out.println(
-
-                  cartasNasCasas[destino].getNome()
-
-                  + " foi congelada!"
-
-          );
-
-      } else if ("ELETRICIDADE".equals(efeito)) {
-
-          List<Integer> vizinhosAlvo = vizinhos(destino);
-
-          for (int casa : vizinhosAlvo) {
-
-              if (cartasNasCasas[casa] == null) {
-
-                  continue;
-
-              }
-
-              if (donoCasa[casa].equals(donoCasa[destino])) {
-
-                  continue;
-
-              }
-
-              // Eletricidade transmitida pelo Comandante causa menos dano.
-
-              causarDano(casa, arqueiroMitico && !transmitido ? 3 : transmitido ? 1 : 2);
-
-              System.out.println(
-
-                      "Eletricidade atingiu "
-
-                      + (cartasNasCasas[casa] == null
-
-                              ? "uma unidade"
-
-                              : cartasNasCasas[casa].getNome())
-
-              );
-
-          }
-
-      }
-
   }
 
   private void causarDano(int indiceCasa, int dano) {
-
-      if (!indiceValido(indiceCasa)
-
-              || cartasNasCasas[indiceCasa] == null) {
-
+      if (!indiceValido(indiceCasa) || cartasNasCasas[indiceCasa] == null) {
           return;
-
       }
-
       vidaAtualNaCasa[indiceCasa] -= dano;
-
       if (vidaAtualNaCasa[indiceCasa] <= 0) {
-
-          System.out.println(
-
-                  cartasNasCasas[indiceCasa].getNome()
-
-                  + " foi destruída!"
-
-          );
-
+          System.out.println(cartasNasCasas[indiceCasa].getNome() + " foi destruída!");
           removerCartaDaCasa(indiceCasa);
-
       }
-
       repaint();
-
   }
 
   private void removerCartaDaCasa(int indice) {
-
       cartasNasCasas[indice] = null;
-
       donoCasa[indice] = null;
-
       vidaAtualNaCasa[indice] = 0;
-
-      efeitoNaCasa[indice] = null;
-
-      turnosQueimadura[indice] = 0;
-
-      danoQueimadura[indice] = 0;
-
-      turnosCongelamento[indice] = 0;
-      turnosEletricidade[indice] = 0;
-      danoEletricidade[indice] = 0;
+      queimando[indice] = false;
       turnosSemAtaque[indice] = 0;
       turnosSemMovimento[indice] = 0;
-      bonusAtaque[indice] = 0;
-
       esperaIronNest[indice] = 0;
-
       cartasMovidas[indice] = false;
-
   }
 
-  public void adicionarBonusAtaque(int indiceCasa, int bonus) {
-
-      if (!indiceValido(indiceCasa)
-
-              || cartasNasCasas[indiceCasa] == null) {
-
-          return;
-
-      }
-
-      bonusAtaque[indiceCasa] += bonus;
-
-      repaint();
-
-  }
-
-  public void removerBonusAtaque(int indiceCasa, int bonus) {
-
-      if (!indiceValido(indiceCasa)) {
-
-          return;
-
-      }
-
-      bonusAtaque[indiceCasa] = Math.max(
-
-              0,
-
-              bonusAtaque[indiceCasa] - bonus
-
-      );
-
-      repaint();
-
-  }
-
-  public void processarEfeitosDoTurno() {
-
+  /**
+   * Chamado no fim do turno de cada lado: as cartas desse lado sofrem a
+   * queimadura e se livram do gelo e do raio.
+   */
+  public void encerrarTurnoDe(String dono) {
       for (int i = 0; i < cartasNasCasas.length; i++) {
+          if (cartasNasCasas[i] == null || !dono.equals(donoCasa[i])) continue;
 
-          if (mecanicasEvolucaoAlagoas && turnosFogoTerreno[i] > 0) {
-              if (cartasNasCasas[i] != null && donoFogoTerreno[i] != null
-                      && !donoFogoTerreno[i].equals(donoCasa[i])) {
-                  aplicarQueimadura(i, turnosFogoTerreno[i],
-                          Math.max(1, danoFogoTerreno[i]));
-              }
-              turnosFogoTerreno[i]--;
-              if (turnosFogoTerreno[i] == 0) {
-                  danoFogoTerreno[i] = 0;
-                  donoFogoTerreno[i] = null;
-              }
+          if (turnosSemAtaque[i] > 0) turnosSemAtaque[i]--;
+          if (turnosSemMovimento[i] > 0) turnosSemMovimento[i]--;
+          if (queimando[i]) {
+              queimando[i] = false;
+              System.out.println(cartasNasCasas[i].getNome() + " sofreu dano de queimadura.");
+              causarDano(i, DANO_QUEIMADURA);
           }
-
-          if (cartasNasCasas[i] == null) continue;
-
-          if (mecanicasEvolucaoAlagoas && turnosEletricidade[i] > 0) {
-              causarDano(i, Math.max(1, danoEletricidade[i]));
-              if (cartasNasCasas[i] != null) {
-                  turnosEletricidade[i]--;
-                  if (turnosEletricidade[i] == 0) danoEletricidade[i] = 0;
-              }
-              if (cartasNasCasas[i] == null) continue;
-          }
-
-          // Queimadura
-
-          if (turnosQueimadura[i] > 0) {
-
-              causarDano(i, Math.max(1, danoQueimadura[i]));
-
-              if (cartasNasCasas[i] != null) {
-
-                  turnosQueimadura[i]--;
-
-                  if (turnosQueimadura[i] == 0) {
-
-                      danoQueimadura[i] = 0;
-
-                      System.out.println(
-
-                              cartasNasCasas[i].getNome()
-
-                              + " não está mais queimando."
-
-                      );
-
-                  }
-
-              }
-
-          }
-
-          // Congelamento
-          if (cartasNasCasas[i] != null
-                  && turnosCongelamento[i] > 0) {
-              turnosCongelamento[i]--;
-              if (turnosCongelamento[i] == 0) {
-                  System.out.println(
-                          cartasNasCasas[i].getNome()
-                          + " descongelou."
-                  );
-              }
-          }
-          // Feitiços de Raio (sem atacar) e Gelo (sem mover)
-          if (cartasNasCasas[i] != null) {
-              if (turnosSemAtaque[i] > 0) {
-                  turnosSemAtaque[i]--;
-              }
-              if (turnosSemMovimento[i] > 0) {
-                  turnosSemMovimento[i]--;
-              }
-          }
-
       }
-
       repaint();
-
   }
+
+  // =========================
+  // CONTROLE DE TURNO
+  // =========================
+
 
   // =========================
 
@@ -2426,7 +1470,6 @@ public class PainelTabuleiro extends JPanel {
 
       java.util.Arrays.fill(cartasMovidas, false);
 
-      java.util.Arrays.fill(ataquesRealizadosNaCasa, 0);
 
       for (int i = 0; i < esperaIronNest.length; i++) {
 
@@ -2440,7 +1483,7 @@ public class PainelTabuleiro extends JPanel {
 
       }
 
-      processarEfeitosDoTurno();
+      encerrarTurnoDe("ADVERSARIO");
 
       cancelarMovimento();
 
@@ -2475,14 +1518,6 @@ public class PainelTabuleiro extends JPanel {
           Carta carta = cartasNasCasas[i];
           Polygon casa = casasJogador.get(i);
 
-          if (mecanicasEvolucaoAlagoas && turnosFogoTerreno[i] > 0) {
-              g2.setColor(new Color(255, 80, 0, 75));
-              g2.fillPolygon(casa);
-              g2.setColor(new Color(255, 150, 20, 210));
-              g2.setStroke(new BasicStroke(2));
-              g2.drawPolygon(casa);
-          }
-
           if (carta == null) continue;
 
           if ("ADVERSARIO".equals(donoCasa[i])) {
@@ -2496,19 +1531,8 @@ public class PainelTabuleiro extends JPanel {
           desenharCartaNaCasa(g2, carta, casa);
 
           // Indicadores de efeitos
-
-          if (turnosQueimadura[i] > 0) {
-
+          if (queimando[i]) {
               g2.setColor(Color.ORANGE);
-
-              g2.setStroke(new BasicStroke(3));
-
-              g2.drawPolygon(casa);
-
-          }
-
-          if (turnosCongelamento[i] > 0) {
-              g2.setColor(Color.CYAN);
               g2.setStroke(new BasicStroke(3));
               g2.drawPolygon(casa);
           }
@@ -2524,28 +1548,6 @@ public class PainelTabuleiro extends JPanel {
               g2.setStroke(new BasicStroke(4, BasicStroke.CAP_BUTT,
                       BasicStroke.JOIN_MITER, 10f, new float[] {9f, 6f}, 0f));
               g2.drawPolygon(casa);
-          }
-
-          if (turnosEletricidade[i] > 0) {
-              g2.setColor(Color.YELLOW);
-              g2.setStroke(new BasicStroke(3));
-              g2.drawPolygon(casa);
-          }
-
-          if (bonusAtaque[i] > 0) {
-
-              g2.setColor(Color.YELLOW);
-
-              g2.drawString(
-
-                      "+" + bonusAtaque[i],
-
-                      casa.getBounds().x + 20,
-
-                      casa.getBounds().y + 15
-
-              );
-
           }
 
       }
@@ -2943,128 +1945,36 @@ public class PainelTabuleiro extends JPanel {
 
   }
 
-  // =========================
-
-  // COMBATE
-
-  // =========================
-
   private void atacarCarta(int origem, int destino) {
-
       Carta atacante = cartasNasCasas[origem];
-
       Carta defensor = cartasNasCasas[destino];
-
       if (atacante == null || defensor == null) {
-
           return;
-
       }
-
       int dano = getAtaqueAtualNaCasa(origem);
+      String donoAtacante = donoCasa[origem];
 
-      // Carregador de Livros: recebe +1 de dano por mago no tabuleiro.
-
-      if (ehCarregadorLivros(atacante)) {
-
-          dano += contarMagosNoTabuleiro();
-
-      }
-
-      // A presença do Carregador de Livros reduz o dano dos magos em 1.
-
-      if (ehMago(atacante) && existeCarregadorLivrosNoTabuleiro()) {
-
-          dano = Math.max(0, dano - 1);
-
-      }
-
-      String efeitoAtaque = obterEfeitoParaAtaque(origem);
-
-      if (ehChocoleu(defensor)
-
-              && (efeitoAtaque != null || ehMago(atacante))) {
-
-          dano += 1;
-
-      }
-
-      // Bônus adicional de eletricidade.
-
-      if ("ELETRICIDADE".equals(efeitoAtaque)) {
-
-          dano += efeitoFoiTransmitido(origem) ? 1 : 2;
-
-      }
-
-      // Lanceiro: ataque adjacente causa 1 de dano a menos.
-
-      // Ataque a duas casas causa o dano normal.
-
-      if (ehLanceiro(atacante)
-
-              && distanciaEntreCasas(origem, destino) == 1) {
-
-          dano = Math.max(0, dano - 1);
-
-      }
-
+      System.out.println("Ataque (" + donoAtacante + "): " + atacante.getNome()
+              + " causou " + dano + " de dano em " + defensor.getNome());
       causarDano(destino, dano);
+      aplicarEfeitoDeFusao(atacante, destino);
 
-      System.out.println(
-
-              "Ataque (" + donoCasa[origem] + "): "
-
-              + atacante.getNome()
-
-              + " causou " + dano
-
-              + " de dano em " + defensor.getNome()
-
-      );
-
-      // Aplica o efeito especial da tropa
-
-      if (cartasNasCasas[destino] != null) {
-
-          aplicarEfeitoDeAtaque(origem, destino);
-
-      }
-
+      // Iron Nest: metade do dano nos inimigos ao redor do alvo.
       if (ehIronNest(atacante)) {
-          List<Integer> areaAtingida = new ArrayList<>();
-          areaAtingida.add(destino);
-          areaAtingida.addAll(vizinhos(destino));
-
-          for (int casa : areaAtingida) {
-              boolean inimigo = cartasNasCasas[casa] != null
-                      && donoCasa[casa] != null
-                      && !donoCasa[casa].equals(donoCasa[origem]);
-
-              if (casa != destino && inimigo) causarDano(casa, 2);
-
-              if (mecanicasEvolucaoAlagoas) {
-                  String nomeIron = chaveCarta(cartasNasCasas[origem]);
-                  if (nomeIron.startsWith("iron nest") && nomeIron.contains("fogo")) {
-                      marcarHexagonoEmChamas(casa, 3, 1, donoCasa[origem]);
-                  } else if (nomeIron.startsWith("iron nest")
-                          && (nomeIron.contains("raio")
-                              || nomeIron.contains("eletricidade")) && inimigo) {
-                      aplicarEletricidade(casa, 2, 2);
-                  }
+          int danoArea = Math.max(1, dano / 2);
+          for (int casa : vizinhos(destino)) {
+              if (cartasNasCasas[casa] != null
+                      && !donoAtacante.equals(donoCasa[casa])) {
+                  causarDano(casa, danoArea);
+                  aplicarEfeitoDeFusao(atacante, casa);
               }
           }
       }
 
-      ataquesRealizadosNaCasa[origem]++;
-
-      cartasMovidas[origem] = !ehArqueiroMitico(atacante)
-
-              || ataquesRealizadosNaCasa[origem] >= 2;
-
+      cartasMovidas[origem] = true;
       repaint();
-
   }
+
 
   private void atacarMuroAdversario(int origem) {
 

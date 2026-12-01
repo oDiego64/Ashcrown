@@ -4,6 +4,7 @@
 	<section name="java.lang.Class">
 		<item key="replaceBarOpen" value="false"/>
 		<list key="findhistory">
+			<item value="ALCANCE_SNIPER"/>
 			<item value="agra"/>
 			<item value="aplicarha"/>
 			<item value="atacarCarta"/>
@@ -18,7 +19,6 @@
 			<item value="encontrarCarta"/>
 			<item value="carregarDados"/>
 			<item value="carregarDados "/>
-			<item value="carre"/>
 		</list>
 	</section>
 </section>

@@ -115,6 +115,9 @@ public class PainelTabuleiro extends JPanel {
   private static final int BUFF_COMANDANTE = 2;
   private static final int DANO_QUEIMADURA = 1;
 
+  // Fusão com Fogo: bônus fixo de dano, igual para todas as fusões de fogo.
+  private static final int BONUS_DANO_FUSAO_FOGO = 2;
+
 
   private int casaComMouseEmCima = -1;
 
@@ -860,7 +863,18 @@ public class PainelTabuleiro extends JPanel {
       if (temComandanteAliadoPerto(indice)) {
           ataque += BUFF_COMANDANTE;
       }
+
+      // Fusão com Fogo: +2 de dano fixo.
+      if (ehFusaoDeFogo(cartasNasCasas[indice])) {
+          ataque += BONUS_DANO_FUSAO_FOGO;
+      }
       return ataque;
+  }
+
+  private boolean ehFusaoDeFogo(Carta carta) {
+      return carta != null
+              && "Fusao".equalsIgnoreCase(carta.getTipoObtencao())
+              && chaveCarta(carta).endsWith(" fogo");
   }
 
   private boolean temComandanteAliadoPerto(int indice) {
@@ -1379,7 +1393,11 @@ public class PainelTabuleiro extends JPanel {
   // SISTEMA DE EFEITOS
   // =========================
 
-  /** Só cartas de fusão passam o efeito do elemento ao atacar. */
+  /**
+   * Só cartas de fusão passam o efeito do elemento ao atacar.
+   * Fogo não aparece aqui: o bônus de dano já entra no ataque da carta
+   * (ver getAtaqueAtualNaCasa).
+   */
   private void aplicarEfeitoDeFusao(Carta atacante, int destino) {
       if (!"Fusao".equalsIgnoreCase(atacante.getTipoObtencao())
               || cartasNasCasas[destino] == null) {
@@ -1388,10 +1406,7 @@ public class PainelTabuleiro extends JPanel {
       String nome = chaveCarta(atacante);
       String alvo = cartasNasCasas[destino].getNome();
 
-      if (nome.endsWith(" fogo")) {
-          queimando[destino] = true;
-          System.out.println(alvo + " está queimando!");
-      } else if (nome.endsWith(" gelo")) {
+      if (nome.endsWith(" gelo")) {
           turnosSemMovimento[destino] = 1;
           System.out.println(alvo + " não poderá se mover na próxima rodada!");
       } else if (nome.endsWith(" raio") || nome.endsWith(" eletricidade")) {

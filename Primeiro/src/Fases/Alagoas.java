@@ -140,6 +140,9 @@ public class Alagoas extends JFrame {
 
       private static final int MANA_MAXIMA = 12;
 
+      // Custo extra de elixir de uma carta fundida que fica na mão.
+      private static final int CUSTO_EXTRA_FUSAO_NA_MAO = 2;
+
       private static final int GANHO_BASE = 2;
 
       private static final int GANHO_MAXIMO = 5;
@@ -238,6 +241,15 @@ public class Alagoas extends JFrame {
           btnPassarTurno.addActionListener(e -> finalizarTurno());
 
           contentPane.add(btnPassarTurno);
+
+          // Botão no canto oposto ao "Passar Turno": sai da fase sem vencer nem perder.
+          JButton btnVoltarFases = new JButton("Voltar às Fases");
+
+          btnVoltarFases.setBounds(15, 15, 140, 35);
+
+          btnVoltarFases.addActionListener(e -> voltarParaFases());
+
+          contentPane.add(btnVoltarFases);
 
           lblVidaJogador = new JLabel();
 
@@ -488,6 +500,8 @@ public class Alagoas extends JFrame {
           contentPane.setComponentZOrder(lblAvisoCuringa, 8);
 
           contentPane.setComponentZOrder(painelTabuleiro, 9);
+
+          contentPane.setComponentZOrder(btnVoltarFases, 0);
 
           atualizarLabelMana();
 
@@ -955,6 +969,24 @@ public class Alagoas extends JFrame {
               return;
           }
 
+          // A carta fundida fica na mão com o custo da tropa que foi fundida +2
+          // (assim acompanha o custo atual da carta base no BD, mesmo que a
+          // linha da fusão tenha um custo diferente). Cria uma cópia para não
+          // alterar a carta de fusão compartilhada.
+          int custoFundido = tropa.getCusto() + CUSTO_EXTRA_FUSAO_NA_MAO;
+          evolucao = new Carta(
+                  evolucao.getIdCarta(),
+                  evolucao.getNome(),
+                  evolucao.getTipo(),
+                  evolucao.getDescricao(),
+                  evolucao.getImagemNormal(),
+                  evolucao.getImagemHexagonal(),
+                  evolucao.getTipoObtencao(),
+                  evolucao.getAtaque(),
+                  evolucao.getVida(),
+                  custoFundido
+          );
+
           JLabel[] slots = {lblCarta1, lblCarta2, lblCarta3, lblCarta4};
 
           maoJogador[slotTropa] = evolucao;
@@ -971,7 +1003,8 @@ public class Alagoas extends JFrame {
 
           mostrarAviso("Fusão realizada: " + evolucao.getNome() + "!");
           System.out.println("Fusão na mão: " + tropa.getNome() + " + "
-                  + curinga.getNome() + " = " + evolucao.getNome());
+                  + curinga.getNome() + " = " + evolucao.getNome()
+                  + " | custo: " + tropa.getCusto() + " -> " + evolucao.getCusto());
       }
 
       // =========================
@@ -2098,6 +2131,58 @@ private void consumirCuringaLancada(Carta curinga, int slot, String mensagem) {
                   + cartaComprada.getNome()
 
           );
+
+      }
+
+      // =========================
+
+      // VOLTAR PARA A SELEÇÃO DE FASES
+
+      // =========================
+
+      // Sai da fase sem contar vitória nem derrota (não marca a fase como concluída).
+
+      private void voltarParaFases() {
+
+          if (jogoEncerrado) {
+
+              return;
+
+          }
+
+          int opcao = JOptionPane.showConfirmDialog(
+
+                  this,
+
+                  "Voltar para a seleção de fases? O progresso desta partida será perdido.",
+
+                  "Voltar às Fases",
+
+                  JOptionPane.YES_NO_OPTION
+
+          );
+
+          if (opcao != JOptionPane.YES_OPTION) {
+
+              return;
+
+          }
+
+          jogoEncerrado = true;
+
+          painelTabuleiro.setEntradaHabilitada(false);
+
+          if (timerAvisoCuringa != null) {
+
+              timerAvisoCuringa.stop();
+
+          }
+
+          JFrame telaFases = telaDaRegiao.get();
+
+          telaFases.setVisible(true);
+
+          dispose();
 
       }
 

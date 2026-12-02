@@ -1803,25 +1803,43 @@ public class PainelTabuleiro extends JPanel {
 
       String caminhoImagem = carta.getImagemHexagonal();
 
-      if (caminhoImagem == null
+      boolean semCaminho = caminhoImagem == null
 
-              || caminhoImagem.isBlank()) {
+              || caminhoImagem.isBlank();
 
-          return;
+      String caminhoResource = semCaminho
+
+              ? ""
+
+              : (caminhoImagem.startsWith("/")
+
+                      ? caminhoImagem
+
+                      : "/" + caminhoImagem);
+
+      URL recurso = semCaminho
+
+              ? null
+
+              : ImagensUtils.buscarRecurso(getClass(), caminhoResource);
+
+      if (recurso == null) {
+
+          // Fusão sem arte própria ainda: usa provisoriamente a da tropa base.
+
+          recurso = ImagensUtils.buscarArteDaTropaBase(
+
+                  getClass(), carta.getNome(), true);
 
       }
 
-      String caminhoResource =
-
-              caminhoImagem.startsWith("/")
-
-              ? caminhoImagem
-
-              : "/" + caminhoImagem;
-
-      URL recurso = ImagensUtils.buscarRecurso(getClass(), caminhoResource);
-
       if (recurso == null) {
+
+          if (semCaminho) {
+
+              return;
+
+          }
 
           System.err.println(
 

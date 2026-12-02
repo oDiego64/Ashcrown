@@ -66,6 +66,31 @@ public class ImagensUtils {
     }
 
     /**
+     * Arte provisoria de uma carta de fusao que ainda nao tem imagem:
+     * usa a arte da tropa base (ex.: "Lanceiro_Gelo" usa "Lanceiro").
+     * Assim que a imagem propria da fusao for adicionada na pasta, ela
+     * passa a ser usada no lugar, sem mudar nada no codigo.
+     * Devolve null se o nome nao for de uma fusao ou a base nao existir.
+     */
+    public static java.net.URL buscarArteDaTropaBase(
+            Class<?> ref, String nomeCarta, boolean hexagonal) {
+        if (nomeCarta == null) return null;
+        String nome = nomeCarta.trim().replace(' ', '_');
+        int ultimo = nome.lastIndexOf('_');
+        if (ultimo <= 0) return null;
+        String elemento = nome.substring(ultimo + 1).toLowerCase(java.util.Locale.ROOT);
+        if (!elemento.equals("fogo") && !elemento.equals("gelo")
+                && !elemento.equals("raio") && !elemento.equals("eletricidade")) {
+            return null;
+        }
+        String base = nome.substring(0, ultimo);
+        String caminho = hexagonal
+                ? "/imagens/hexagonal/" + base + "_Hex.png"
+                : "/imagens/normal/" + base + ".png";
+        return buscarRecurso(ref, caminho);
+    }
+
+    /**
      * Procura o recurso no caminho informado; se nao existir, tenta
      * as outras extensoes de imagem (png/jpg/jpeg) com o mesmo nome.
      */

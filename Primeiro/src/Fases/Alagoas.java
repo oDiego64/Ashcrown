@@ -741,6 +741,11 @@ public class Alagoas extends JFrame {
               recurso = ImagensUtils.buscarRecurso(
                       getClass(), "/imagens/normal/" + arquivo + ".png");
           }
+          // Fusão sem arte própria ainda: usa provisoriamente a da tropa base.
+          if (recurso == null && carta != null) {
+              recurso = ImagensUtils.buscarArteDaTropaBase(
+                      getClass(), carta.getNome(), false);
+          }
           if (recurso == null) {
               System.err.println(
                       "Imagem não encontrada: " + caminhoImagem

@@ -197,3 +197,12 @@
 2026-12-01 01:47:50.875: [INFO] BookmarksLoadDropped droppedNodes=0
 2026-12-01 01:47:50.875: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
 2026-12-01 01:48:00.564: [INFO] BookmarksSnapshot Shutdown total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-02 20:57:25.378: [INFO] CurrentProfilePath: C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default
+2026-12-02 20:57:25.378: [INFO] Profiles total count: 1
+2026-12-02 20:57:25.378: [INFO] Profile: name=Perfil 1 path=C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default lastActive=2026-12-01T01:47:59.889Z
+2026-12-02 20:57:25.378: [INFO] LastUsedProfileDir: C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default
+2026-12-02 20:57:25.378: [INFO] MostRecentlyActiveProfile: name=Perfil 1 path=C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default lastActive=2026-12-01T01:47:59.889Z
+2026-12-02 20:57:25.378: [INFO] OnDoneLoading sync enabled: 0
+2026-12-02 20:57:25.378: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-02 20:57:25.378: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-02 20:57:25.378: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1

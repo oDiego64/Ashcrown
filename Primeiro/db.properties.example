@@ -1,5 +1,5 @@
-db.host=bru8p2f5jvsffanugf3l-mysql.services.clever-cloud.com
+db.host=COLOQUE_O_HOST
 db.port=3306
-db.name=bru8p2f5jvsffanugf3l
-db.user=u53uxppblqifj6o1
-db.password=dKksFNrdvfK0xEmHAH71
+db.name=COLOQUE_O_NOME_DO_BANCO
+db.user=COLOQUE_O_USUARIO
+db.password=COLOQUE_A_SENHA

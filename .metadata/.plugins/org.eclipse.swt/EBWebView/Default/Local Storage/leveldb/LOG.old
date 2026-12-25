@@ -1,3 +1,5 @@
-2026/11/30-22:47:50.972 4a9c Reusing MANIFEST C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default\Local Storage\leveldb/MANIFEST-000001
-2026/11/30-22:47:50.973 4a9c Recovering log #3
-2026/11/30-22:47:50.979 4a9c Reusing old log C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default\Local Storage\leveldb/000003.log 
+2026/12/25-01:05:11.110 3b70 Recovering log #3
+2026/12/25-01:05:11.111 3b70 Level-0 table #3: started
+2026/12/25-01:05:11.119 3b70 Level-0 table #3: 120 bytes OK
+2026/12/25-01:05:11.149 3b70 Delete type=0 #3
+2026/12/25-01:05:11.149 3b70 Delete type=3 #1

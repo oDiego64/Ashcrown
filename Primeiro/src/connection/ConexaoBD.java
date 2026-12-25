@@ -7,11 +7,23 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 public class ConexaoBD implements AutoCloseable {
-	private String Servidor = "bru8p2f5jvsffanugf3l-mysql.services.clever-cloud.com";
-	private String Porta = "3306";
-	private String Usuario = "u53uxppblqifj6o1";
-	private String Senha = "pvp3qxAdChpyXf612H7v";
-	private String Database = "bru8p2f5jvsffanugf3l";
+	private static final java.util.Properties CFG = carregarConfig();
+
+	private String Servidor = CFG.getProperty("db.host");
+	private String Porta = CFG.getProperty("db.port");
+	private String Usuario = CFG.getProperty("db.user");
+	private String Senha = CFG.getProperty("db.password");
+	private String Database = CFG.getProperty("db.name");
+
+	private static java.util.Properties carregarConfig() {
+	    java.util.Properties p = new java.util.Properties();
+	    try (java.io.FileInputStream in = new java.io.FileInputStream("db.properties")) {
+	        p.load(in);
+	    } catch (java.io.IOException e) {
+	        System.err.println("db.properties nao encontrado na pasta do projeto.");
+	    }
+	    return p;
+	}
 	private Statement Comando = null;
 	private Connection Conexao = null;
 	

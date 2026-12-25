@@ -65,6 +65,62 @@ public class ImagensUtils {
         return imagemEscalada;
     }
 
+    private static final java.util.Map<String, java.util.Optional<java.net.URL>> CACHE_FUSAO =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Arte PROPRIA de uma carta de fusao, procurada pelo NOME da carta
+     * (nao pelo caminho do banco). Ex.: "Chocoleu Gelo" ->
+     * /imagens/hexagonal/Chocoleu_Gelo_Hex.png  (hexagonal) ou
+     * /imagens/normal_mistura/Chocoleu_Gelo.png (carta na mao).
+     * Aceita variacoes de nome ("Arqueiro Gelo", "Carregador Livros Fogo",
+     * "Raio" no lugar de "Eletricidade"). Devolve null se nao existir
+     * arte propria (ai o jogo usa a arte da tropa base).
+     */
+    public static java.net.URL buscarArteDaFusao(
+            Class<?> ref, String nomeCarta, boolean hexagonal) {
+        if (nomeCarta == null || nomeCarta.isBlank()) return null;
+        String chave = (hexagonal ? "H|" : "N|") + nomeCarta;
+        java.util.Optional<java.net.URL> guardado = CACHE_FUSAO.get(chave);
+        if (guardado != null) return guardado.orElse(null);
+
+        java.util.LinkedHashSet<String> nomes = new java.util.LinkedHashSet<>();
+        String base = nomeCarta.trim().replace(' ', '_');
+        nomes.add(base);
+        java.util.List<String> variacoes = new java.util.ArrayList<>();
+        for (String n : nomes) {
+            if (n.endsWith("_Raio")) {
+                variacoes.add(n.substring(0, n.length() - 5) + "_Eletricidade");
+            }
+        }
+        nomes.addAll(variacoes);
+        variacoes.clear();
+        for (String n : nomes) {
+            String baixo = n.toLowerCase(java.util.Locale.ROOT);
+            if (baixo.startsWith("arqueiro_") && !baixo.startsWith("arqueiro_mitico")
+                    && !baixo.startsWith("arqueiro_m\u00edtico")) {
+                variacoes.add("Arqueiro_M\u00edtico" + n.substring("Arqueiro".length()));
+            }
+            if (baixo.startsWith("carregador_de_livros")) {
+                variacoes.add("Carregar_Livros" + n.substring("Carregador_de_Livros".length()));
+            } else if (baixo.startsWith("carregador_livros")) {
+                variacoes.add("Carregar_Livros" + n.substring("Carregador_Livros".length()));
+            }
+        }
+        nomes.addAll(variacoes);
+
+        java.net.URL achada = null;
+        for (String n : nomes) {
+            String caminho = hexagonal
+                    ? "/imagens/hexagonal/" + n + "_Hex.png"
+                    : "/imagens/normal_mistura/" + n + ".png";
+            achada = buscarRecurso(ref, caminho);
+            if (achada != null) break;
+        }
+        CACHE_FUSAO.put(chave, java.util.Optional.ofNullable(achada));
+        return achada;
+    }
+
     /**
      * Arte provisoria de uma carta de fusao que ainda nao tem imagem:
      * usa a arte da tropa base (ex.: "Lanceiro_Gelo" usa "Lanceiro").

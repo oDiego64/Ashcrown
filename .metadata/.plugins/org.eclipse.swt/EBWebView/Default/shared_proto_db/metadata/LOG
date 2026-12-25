@@ -1,0 +1,5 @@
+2026/12/25-01:05:57.009 53dc Recovering log #4
+2026/12/25-01:05:57.009 53dc Level-0 table #6: started
+2026/12/25-01:05:57.012 53dc Level-0 table #6: 124 bytes OK
+2026/12/25-01:05:57.028 53dc Delete type=0 #4
+2026/12/25-01:05:57.028 53dc Delete type=3 #2

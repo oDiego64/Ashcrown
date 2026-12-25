@@ -734,6 +734,11 @@ public class Alagoas extends JFrame {
           }
           // Se o caminho do banco falhar, procura a imagem pelo nome da carta.
           Carta carta = cartaDoSlot(label);
+          // Fusão: usa a arte própria da carta misturada (normal_mistura), achada pelo nome.
+          if (carta != null && "Fusao".equalsIgnoreCase(carta.getTipoObtencao())) {
+              URL propria = ImagensUtils.buscarArteDaFusao(getClass(), carta.getNome(), false);
+              if (propria != null) recurso = propria;
+          }
           if (recurso == null && carta != null) {
               String arquivo = carta.getNome().trim()
                       .replace(" de ", " ")
@@ -1217,46 +1222,43 @@ private void consumirCuringaLancada(Carta curinga, int slot, String mensagem) {
       private Carta localizarEvolucao(Carta base, Carta feitico) {
           if (base == null || feitico == null) return null;
 
+          // Elemento da curinga -> sufixos aceitos no nome da fusão
           String elemento = normalizarNome(feitico.getNome());
-          List<String> elementos = new ArrayList<>();
+          List<String> sufixos = new ArrayList<>();
           if (elemento.contains("fogo") || elemento.contains("chama")) {
-              elementos.add("fogo");
+              sufixos.add("fogo");
           } else if (elemento.contains("gelo")) {
-              elementos.add("gelo");
-          } else if (elemento.contains("eletricidade") || elemento.contains("raio")
-                  || elemento.contains("eletr")) {
-              elementos.add("eletricidade");
-              elementos.add("raio");
+              sufixos.add("gelo");
+          } else if (elemento.contains("eletr") || elemento.contains("raio")) {
+              sufixos.add("eletricidade");
+              sufixos.add("raio");
           } else {
               return null;
           }
 
+          // Prefixos aceitos no nome da fusão, do mais específico ao mais
+          // genérico (ex.: "arqueiro mitico gelo" ou só "arqueiro gelo",
+          // "carregar livros fogo" ou "carregador livros fogo").
           String nomeBase = normalizarNome(base.getNome());
-          List<String> bases = new ArrayList<>();
-          if (nomeBase.startsWith("mago")) {
-              bases.add("mago");
-          } else if (nomeBase.startsWith("carregar livros")
-                  || nomeBase.startsWith("carregador")) {
-              bases.add("carregar livros");
-              bases.add("carregador de livros");
-          } else if (nomeBase.startsWith("arqueiro") && nomeBase.contains("mitic")) {
-              bases.add("arqueiro mitico");
-          } else if (nomeBase.startsWith("iron nest")) {
-              bases.add("iron nest");
-          } else if (nomeBase.startsWith("tungahur")) {
-              bases.add("tungahur");
-          } else if (nomeBase.startsWith("lanceiro")) {
-              bases.add("lanceiro");
-          } else if (nomeBase.startsWith("comandante")) {
-              bases.add("comandante");
-          } else {
-              bases.add(nomeBase);
+          String[] palavras = nomeBase.split(" ");
+          List<String> prefixos = new ArrayList<>();
+          prefixos.add(nomeBase);
+          if (palavras.length > 2) prefixos.add(palavras[0] + " " + palavras[1]);
+          if (nomeBase.startsWith("carregar livros") || nomeBase.startsWith("carregador")) {
+              prefixos.add("carregar livros");
+              prefixos.add("carregador livros");
+              prefixos.add("carregador de livros");
           }
+          if (!prefixos.contains(palavras[0])) prefixos.add(palavras[0]);
 
-          for (String nome : bases) {
-              for (String tipoElemento : elementos) {
-                  Carta candidata = cartasDeFusao.get(normalizarNome(nome + " " + tipoElemento));
-                  if (candidata != null) return candidata;
+          for (String prefixo : prefixos) {
+              for (String sufixo : sufixos) {
+                  for (Map.Entry<String, Carta> entrada : cartasDeFusao.entrySet()) {
+                      String chave = entrada.getKey();
+                      if (chave.startsWith(prefixo + " ") && chave.endsWith(" " + sufixo)) {
+                          return entrada.getValue();
+                      }
+                  }
               }
           }
           return null;

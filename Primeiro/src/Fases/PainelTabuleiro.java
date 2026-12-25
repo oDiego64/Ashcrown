@@ -1823,6 +1823,13 @@ public class PainelTabuleiro extends JPanel {
 
               : ImagensUtils.buscarRecurso(getClass(), caminhoResource);
 
+      // Fusão: a arte própria é achada pelo NOME (Chocoleu_Gelo -> Chocoleu_Gelo_Hex),
+      // mesmo que o caminho do banco esteja vazio ou aponte para a arte da base.
+      if ("Fusao".equalsIgnoreCase(carta.getTipoObtencao())) {
+          URL propria = ImagensUtils.buscarArteDaFusao(getClass(), carta.getNome(), true);
+          if (propria != null) recurso = propria;
+      }
+
       if (recurso == null) {
 
           // Fusão sem arte própria ainda: usa provisoriamente a da tropa base.

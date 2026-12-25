@@ -1,3 +1,5 @@
-2026/11/30-22:47:50.881 68ec Reusing MANIFEST C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default\shared_proto_db\metadata/MANIFEST-000001
-2026/11/30-22:47:50.882 68ec Recovering log #3
-2026/11/30-22:47:50.882 68ec Reusing old log C:\Users\Usuário\Downloads\ashcrown\.metadata\.plugins\org.eclipse.swt\EBWebView\Default\shared_proto_db\metadata/000003.log 
+2026/12/25-01:05:11.053 3ffc Recovering log #3
+2026/12/25-01:05:11.054 3ffc Level-0 table #3: started
+2026/12/25-01:05:11.056 3ffc Level-0 table #3: 895 bytes OK
+2026/12/25-01:05:11.066 3ffc Delete type=0 #3
+2026/12/25-01:05:11.066 3ffc Delete type=3 #1

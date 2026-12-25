@@ -1,0 +1,12 @@
+# Arquivos compilados e executáveis
+bin/
+*.class
+*.jar
+
+# Configurações locais do Eclipse
+.classpath
+.project
+.settings/
+
+# Credenciais locais do banco (NUNCA subir pro GitHub)
+db.properties
